@@ -10,6 +10,9 @@ import { computePush } from './game/Knockback.js';
 const canvas = document.getElementById('game-canvas');
 const pitKoEl = document.getElementById('pit-ko-count');
 const enemyCountEl = document.getElementById('enemy-count');
+const defeatToastEl = document.getElementById('defeat-toast');
+const victoryBannerEl = document.getElementById('victory-banner');
+const restartBtn = document.getElementById('restart-btn');
 
 const sceneManager = new SceneManager(canvas);
 const courtyard = new Courtyard(sceneManager.scene);
@@ -27,22 +30,59 @@ for (const dummy of dummies) {
   dummy.falling = false;
 }
 
-// Basic enemies that pursue the knight
-const enemies = [
-  new Enemy(sceneManager.scene, courtyard, -12, -10, { moveSpeed: 3.8, mass: 0.9, color: 0x4f3548 }),
-  new Enemy(sceneManager.scene, courtyard, 12, -10, { moveSpeed: 3.5, mass: 1.0, color: 0x4a3b52 }),
-  new Enemy(sceneManager.scene, courtyard, -14, 4, { moveSpeed: 3.2, mass: 1.2, color: 0x3b483d }),
-  new Enemy(sceneManager.scene, courtyard, 14, 4, { moveSpeed: 4.0, mass: 0.85, color: 0x5c3832 }),
+const enemySpawns = [
+  { x: -12, z: -10, moveSpeed: 3.8, mass: 0.9, color: 0x4f3548 },
+  { x: 12, z: -10, moveSpeed: 3.5, mass: 1.0, color: 0x4a3b52 },
+  { x: -14, z: 4, moveSpeed: 3.2, mass: 1.2, color: 0x3b483d },
+  { x: 14, z: 4, moveSpeed: 4.0, mass: 0.85, color: 0x5c3832 },
 ];
-for (const enemy of enemies) {
-  enemy.falling = false;
+
+let enemies = [];
+let pitKOs = 0;
+let toastTimer = 0;
+
+function spawnEnemies() {
+  for (const enemy of enemies) {
+    sceneManager.scene.remove(enemy.group);
+  }
+  enemies = enemySpawns.map((spec) => {
+    const enemy = new Enemy(sceneManager.scene, courtyard, spec.x, spec.z, spec);
+    enemy.falling = false;
+    return enemy;
+  });
 }
 
-let pitKOs = 0;
 function updateHud() {
   if (pitKoEl) pitKoEl.textContent = String(pitKOs);
   if (enemyCountEl) enemyCountEl.textContent = String(enemies.length);
 }
+
+function showDefeatToast() {
+  if (!defeatToastEl) return;
+  defeatToastEl.classList.add('show');
+  toastTimer = 1.2;
+}
+
+function resetGame() {
+  pitKOs = 0;
+  knight.position.set(0, 0, 10);
+  knight.velocity.set(0, 0, 0);
+  for (const dummy of dummies) {
+    dummy.falling = false;
+    dummy.position.copy(dummy.spawn);
+    dummy.velocity.set(0, 0, 0);
+    dummy.group.scale.set(1, 1, 1);
+  }
+  spawnEnemies();
+  if (victoryBannerEl) victoryBannerEl.classList.remove('show');
+  updateHud();
+}
+
+if (restartBtn) {
+  restartBtn.addEventListener('click', resetGame);
+}
+
+spawnEnemies();
 updateHud();
 
 const toTarget = new THREE.Vector3();
@@ -83,6 +123,13 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0 && defeatToastEl) {
+      defeatToastEl.classList.remove('show');
+    }
+  }
+
   knight.update(dt, knightCamera.yaw);
 
   // Knight pit hazard: respawn safely at courtyard start if stepping into a pit
@@ -110,7 +157,7 @@ function animate() {
     }
   }
 
-  // Enemies pit handling (fall into abyss and count as KO)
+  // Enemies pit handling (fall into abyss and get defeated)
   for (let i = enemies.length - 1; i >= 0; i--) {
     const enemy = enemies[i];
     if (enemy.falling) {
@@ -122,6 +169,10 @@ function animate() {
         enemies.splice(i, 1);
         pitKOs++;
         updateHud();
+        showDefeatToast();
+        if (enemies.length === 0 && victoryBannerEl) {
+          victoryBannerEl.classList.add('show');
+        }
       }
       continue;
     }

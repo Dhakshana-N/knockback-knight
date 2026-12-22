@@ -53,6 +53,67 @@
         border-radius: 4px;
         border: 1px solid rgba(255, 255, 255, 0.2);
       }
+      #defeat-toast {
+        position: fixed;
+        top: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 8px 18px;
+        border-radius: 999px;
+        background: rgba(184, 56, 42, 0.9);
+        color: #fff;
+        font-weight: 700;
+        font-size: 14px;
+        letter-spacing: 0.03em;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+      }
+      #defeat-toast.show {
+        opacity: 1;
+      }
+      #victory-banner {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(10, 12, 18, 0.55);
+        backdrop-filter: blur(4px);
+      }
+      #victory-banner.show {
+        display: flex;
+      }
+      #victory-card {
+        text-align: center;
+        padding: 28px 36px;
+        border-radius: 14px;
+        background: rgba(18, 22, 34, 0.94);
+        border: 1px solid rgba(246, 196, 83, 0.45);
+      }
+      #victory-card h2 {
+        font-size: 28px;
+        color: #f6c453;
+        margin-bottom: 8px;
+      }
+      #victory-card p {
+        font-size: 14px;
+        margin-bottom: 18px;
+        opacity: 0.9;
+      }
+      #restart-btn {
+        padding: 10px 22px;
+        border: none;
+        border-radius: 8px;
+        background: #f6c453;
+        color: #141824;
+        font-weight: 700;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      #restart-btn:hover {
+        filter: brightness(1.08);
+      }
     </style>
   </head>
   <body>
@@ -63,6 +124,14 @@
       <div><kbd>Click</kbd> / <kbd>J</kbd> Knockback Attack &middot; <kbd>Drag</kbd> / <kbd>Q</kbd><kbd>E</kbd> Orbit &middot; <kbd>Scroll</kbd> Zoom</div>
       <div style="margin-top: 6px; color: #f6c453; font-weight: 600;">
         Pit KOs: <span id="pit-ko-count">0</span> &middot; Enemies: <span id="enemy-count">0</span>
+      </div>
+    </div>
+    <div id="defeat-toast">Enemy Defeated!</div>
+    <div id="victory-banner">
+      <div id="victory-card">
+        <h2>COURTYARD CLEARED!</h2>
+        <p>All enemies were knocked into the pits.</p>
+        <button id="restart-btn" type="button">Play Again</button>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>
