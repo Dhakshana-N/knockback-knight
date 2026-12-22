@@ -7,6 +7,8 @@ import { TargetDummy } from './game/TargetDummy.js';
 import { Enemy } from './game/Enemy.js';
 import { computePush } from './game/Knockback.js';
 import { MovingHazard } from './game/MovingHazard.js';
+import { SoundManager } from './game/SoundManager.js';
+import { EffectsManager } from './game/EffectsManager.js';
 import { LEVELS } from './game/levels.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -34,6 +36,8 @@ let currentLevelIndex = 0;
 let currentLevel = LEVELS[currentLevelIndex];
 
 const sceneManager = new SceneManager(canvas);
+const soundManager = new SoundManager();
+const effectsManager = new EffectsManager(sceneManager.scene);
 const courtyard = new Courtyard(sceneManager.scene, currentLevel.pits);
 const knight = new Knight(sceneManager.scene, courtyard);
 knight.position.set(currentLevel.knightSpawn.x, 0, currentLevel.knightSpawn.z);
@@ -72,6 +76,7 @@ function spawnWave(waveIndex) {
   });
 
   if (waveIndex > 0 && defeatToastEl) {
+    soundManager.playWaveStart();
     defeatToastEl.textContent = `Wave ${waveIndex + 1} Incoming!`;
     defeatToastEl.style.background = 'rgba(246, 196, 83, 0.92)';
     defeatToastEl.style.color = '#141824';
@@ -151,6 +156,7 @@ function showDefeatToast(points, currentCombo, hazardType = 'pit') {
 }
 
 function showLevelCompleteScreen() {
+  soundManager.playLevelComplete();
   const hasNextLevel = currentLevelIndex < LEVELS.length - 1;
   if (bannerTitleEl) {
     bannerTitleEl.textContent = hasNextLevel
@@ -200,9 +206,12 @@ loadLevel(0, true);
 const toTarget = new THREE.Vector3();
 
 knight.onAttack = (origin, direction, range, halfAngle, _force, upForce, chargeRatio = 0) => {
+  const isCharged = chargeRatio >= 0.85;
+  soundManager.playAttack(chargeRatio);
   const cosLimit = Math.cos(halfAngle);
   const chargeBoost = 1 + chargeRatio * 0.85;
   const targets = [...dummies, ...enemies];
+  let hitAny = false;
   for (const target of targets) {
     if (target.falling) continue;
     toTarget.subVectors(target.position, origin);
@@ -212,6 +221,7 @@ knight.onAttack = (origin, direction, range, halfAngle, _force, upForce, chargeR
 
     toTarget.normalize();
     if (toTarget.dot(direction) >= cosLimit) {
+      hitAny = true;
       const push = computePush({
         origin,
         facingDirection: direction,
@@ -225,7 +235,17 @@ knight.onAttack = (origin, direction, range, halfAngle, _force, upForce, chargeR
         upForce,
       });
       target.applyKnockback(push.impulse);
+      effectsManager.spawnBurst(
+        target.position,
+        isCharged ? 0xff6e1f : 0xf6c453,
+        isCharged ? 14 : 8,
+        isCharged ? 8.5 : 6.0
+      );
+      soundManager.playHit(Boolean(target.isHeavy), isCharged);
     }
+  }
+  if (hitAny) {
+    knightCamera.addShake(isCharged ? 0.38 : 0.18);
   }
 };
 
@@ -292,7 +312,16 @@ function animate() {
       if (enemy.position.y < -5) {
         sceneManager.scene.remove(enemy.group);
         enemies.splice(i, 1);
-        awardHazardDefeat(enemy.hazardType ?? 'pit');
+        const hType = enemy.hazardType ?? 'pit';
+        soundManager.playHazardKO(hType);
+        effectsManager.spawnBurst(
+          new THREE.Vector3(enemy.position.x, 0, enemy.position.z),
+          hType === 'lava' ? 0xff4d14 : 0x8fa3bf,
+          14,
+          7.5
+        );
+        knightCamera.addShake(0.24);
+        awardHazardDefeat(hType);
         if (enemies.length === 0) {
           const waves = getLevelWaves(currentLevel);
           if (currentWaveIndex < waves.length - 1) {
@@ -348,6 +377,9 @@ function animate() {
         const chainImpulse = new THREE.Vector3(nx * transferSpeed, 3.6, nz * transferSpeed);
         b.applyKnockback(chainImpulse);
         b.chainCooldown = 0.25;
+        effectsManager.spawnBurst(b.position, 0xffffff, 7, 5.5);
+        soundManager.playChainHit();
+        knightCamera.addShake(0.14);
 
         // Dampen striker slightly on impact
         a.velocity.x *= 0.55;
@@ -363,6 +395,7 @@ function animate() {
     hazard.applyHits([knight], true);
   }
 
+  effectsManager.update(dt);
   courtyard.update(elapsed);
   knightCamera.update(dt);
   sceneManager.render(knightCamera.camera);

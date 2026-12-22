@@ -25,6 +25,7 @@ export class KnightCamera {
     this.lastPointer = { x: 0, y: 0 };
     this.keys = new Set();
     this.keyOrbitSpeed = 2.0;
+    this.shakeIntensity = 0;
     this.smoothedTarget = new THREE.Vector3().copy(target.position);
 
     this.#bindEvents();
@@ -83,6 +84,10 @@ export class KnightCamera {
     this.camera.updateProjectionMatrix();
   };
 
+  addShake(amount = 0.25) {
+    this.shakeIntensity = Math.min(0.8, Math.max(this.shakeIntensity, amount));
+  }
+
   update(dt) {
     if (this.keys.has('KeyQ')) this.yaw += this.keyOrbitSpeed * dt;
     if (this.keys.has('KeyE')) this.yaw -= this.keyOrbitSpeed * dt;
@@ -98,9 +103,16 @@ export class KnightCamera {
     const horizDist = Math.cos(this.pitch) * this.distance;
     const vertDist = Math.sin(this.pitch) * this.distance;
 
-    const camX = this.smoothedTarget.x + Math.sin(this.yaw) * horizDist;
-    const camZ = this.smoothedTarget.z + Math.cos(this.yaw) * horizDist;
-    const camY = Math.max(0.6, this.smoothedTarget.y + vertDist);
+    let camX = this.smoothedTarget.x + Math.sin(this.yaw) * horizDist;
+    let camZ = this.smoothedTarget.z + Math.cos(this.yaw) * horizDist;
+    let camY = Math.max(0.6, this.smoothedTarget.y + vertDist);
+
+    if (this.shakeIntensity > 0.005) {
+      camX += (Math.random() - 0.5) * this.shakeIntensity;
+      camY += (Math.random() - 0.5) * this.shakeIntensity;
+      camZ += (Math.random() - 0.5) * this.shakeIntensity;
+      this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 2.2);
+    }
 
     this.camera.position.set(camX, camY, camZ);
     this.camera.lookAt(this.smoothedTarget);
