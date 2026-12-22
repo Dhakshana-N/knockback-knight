@@ -13,6 +13,7 @@ import { LEVELS } from './game/levels.js';
 
 const canvas = document.getElementById('game-canvas');
 const levelLabelEl = document.getElementById('level-label');
+const hpCountEl = document.getElementById('hp-count');
 const waveCountEl = document.getElementById('wave-count');
 const scoreEl = document.getElementById('score-count');
 const bestScoreEl = document.getElementById('best-score');
@@ -26,6 +27,12 @@ const chargeBarEl = document.getElementById('charge-bar');
 const defeatToastEl = document.getElementById('defeat-toast');
 const victoryBannerEl = document.getElementById('victory-banner');
 const restartBtn = document.getElementById('restart-btn');
+const gameoverBannerEl = document.getElementById('gameover-banner');
+const gameoverSubtitleEl = document.getElementById('gameover-subtitle');
+const retryBtn = document.getElementById('retry-btn');
+const restartAllBtn = document.getElementById('restart-all-btn');
+
+const MAX_KNIGHT_HP = 3;
 
 const BEST_SCORE_KEY = 'knockback-knight-best-score';
 const BASE_PIT_KO_POINTS = 100;
@@ -47,6 +54,9 @@ let dummies = [];
 let enemies = [];
 let movingHazards = [];
 let currentWaveIndex = 0;
+let knightHP = MAX_KNIGHT_HP;
+let isGameOver = false;
+let isVictory = false;
 let pitKOs = 0;
 let score = 0;
 let bestScore = Number(localStorage.getItem(BEST_SCORE_KEY)) || 0;
@@ -120,18 +130,23 @@ function loadLevel(index, resetScore = false) {
   knight.velocity.set(0, 0, 0);
   combo = 0;
   comboTimer = 0;
+  knightHP = MAX_KNIGHT_HP;
+  isGameOver = false;
+  isVictory = false;
   if (resetScore) {
     pitKOs = 0;
     score = 0;
   }
   spawnLevelEntities();
   if (victoryBannerEl) victoryBannerEl.classList.remove('show');
+  if (gameoverBannerEl) gameoverBannerEl.classList.remove('show');
   updateHud();
 }
 
 function updateHud() {
   const totalWaves = getLevelWaves(currentLevel).length;
   if (levelLabelEl) levelLabelEl.textContent = `Level ${currentLevel.id}: ${currentLevel.name}`;
+  if (hpCountEl) hpCountEl.textContent = `${knightHP}/${MAX_KNIGHT_HP}`;
   if (waveCountEl) waveCountEl.textContent = `${currentWaveIndex + 1}/${totalWaves}`;
   if (scoreEl) scoreEl.textContent = String(score);
   if (bestScoreEl) bestScoreEl.textContent = String(bestScore);
@@ -156,12 +171,17 @@ function showDefeatToast(points, currentCombo, hazardType = 'pit') {
 }
 
 function showLevelCompleteScreen() {
+  isVictory = true;
   soundManager.playLevelComplete();
   const hasNextLevel = currentLevelIndex < LEVELS.length - 1;
   if (bannerTitleEl) {
-    bannerTitleEl.textContent = hasNextLevel
-      ? `LEVEL ${currentLevel.id} COMPLETE!`
-      : 'COURTYARD CLEARED!';
+    if (currentLevel.id === 2) {
+      bannerTitleEl.textContent = 'LEVEL 2 VICTORY!';
+    } else if (hasNextLevel) {
+      bannerTitleEl.textContent = `LEVEL ${currentLevel.id} COMPLETE!`;
+    } else {
+      bannerTitleEl.textContent = 'FORTRESS CONQUERED!';
+    }
   }
   if (bannerSubtitleEl) {
     const line = hasNextLevel
@@ -173,6 +193,14 @@ function showLevelCompleteScreen() {
     restartBtn.textContent = hasNextLevel ? 'Next Level' : 'Play Again';
   }
   if (victoryBannerEl) victoryBannerEl.classList.add('show');
+}
+
+function showGameOverScreen() {
+  isGameOver = true;
+  if (gameoverSubtitleEl) {
+    gameoverSubtitleEl.innerHTML = `You fell in Level ${currentLevel.id}: ${currentLevel.name}.<br />Score: <strong id="go-score">${score}</strong> &middot; Best: <strong id="go-best">${bestScore}</strong>`;
+  }
+  if (gameoverBannerEl) gameoverBannerEl.classList.add('show');
 }
 
 function awardHazardDefeat(hazardType = 'pit') {
@@ -198,6 +226,18 @@ if (restartBtn) {
     } else {
       loadLevel(0, true);
     }
+  });
+}
+
+if (retryBtn) {
+  retryBtn.addEventListener('click', () => {
+    loadLevel(currentLevelIndex, false);
+  });
+}
+
+if (restartAllBtn) {
+  restartAllBtn.addEventListener('click', () => {
+    loadLevel(0, true);
   });
 }
 
@@ -267,16 +307,34 @@ function animate() {
     if (comboTimer === 0) combo = 0;
   }
 
-  knight.update(dt, knightCamera.yaw);
+  if (!isGameOver && !isVictory) {
+    knight.update(dt, knightCamera.yaw);
+  }
   if (chargeBarEl) {
     chargeBarEl.style.width = `${Math.round(knight.chargeRatio * 100)}%`;
     chargeBarEl.style.background = knight.chargeRatio >= 0.85 ? '#ff6e1f' : '#f6c453';
   }
 
-  // Knight pit hazard: respawn safely at courtyard start if stepping into a pit
-  if (knight.isGrounded && courtyard.getPitAt(knight.position, 0.35)) {
-    knight.position.set(currentLevel.knightSpawn.x, 0, currentLevel.knightSpawn.z);
-    knight.velocity.set(0, 0, 0);
+  // Knight pit/lava hazard: lose 1 HP and respawn, or trigger Game Over at 0 HP
+  if (!isGameOver && !isVictory && knight.isGrounded) {
+    const knightHazard = courtyard.getHazardTypeAt(knight.position, 0.35);
+    if (knightHazard) {
+      knightHP = Math.max(0, knightHP - 1);
+      soundManager.playHazardKO(knightHazard);
+      knightCamera.addShake(0.32);
+      effectsManager.spawnBurst(
+        knight.position,
+        knightHazard === 'lava' ? 0xff4d14 : 0xd94336,
+        12,
+        6.5
+      );
+      knight.position.set(currentLevel.knightSpawn.x, 0, currentLevel.knightSpawn.z);
+      knight.velocity.set(0, 0, 0);
+      updateHud();
+      if (knightHP <= 0) {
+        showGameOverScreen();
+      }
+    }
   }
 
   // Training dummies pit handling (fall and reset to spawn)

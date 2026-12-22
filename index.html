@@ -114,6 +114,60 @@
       #restart-btn:hover {
         filter: brightness(1.08);
       }
+      #gameover-banner {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(20, 8, 8, 0.65);
+        backdrop-filter: blur(4px);
+      }
+      #gameover-banner.show {
+        display: flex;
+      }
+      #gameover-card {
+        text-align: center;
+        padding: 28px 36px;
+        border-radius: 14px;
+        background: rgba(24, 14, 16, 0.95);
+        border: 1px solid rgba(217, 67, 54, 0.55);
+      }
+      #gameover-card h2 {
+        font-size: 28px;
+        color: #ff5b4f;
+        margin-bottom: 8px;
+      }
+      #gameover-card p {
+        font-size: 14px;
+        margin-bottom: 18px;
+        opacity: 0.9;
+      }
+      .btn-row {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+      }
+      .secondary-btn {
+        padding: 10px 18px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.1);
+        color: #f4f1ea;
+        font-weight: 700;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .primary-danger-btn {
+        padding: 10px 22px;
+        border: none;
+        border-radius: 8px;
+        background: #d94336;
+        color: #fff;
+        font-weight: 700;
+        font-size: 14px;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
@@ -126,6 +180,7 @@
         <div id="charge-bar" style="width: 0%; height: 100%; background: #f6c453; transition: width 0.04s linear;"></div>
       </div>
       <div style="margin-top: 6px; color: #f6c453; font-weight: 600;">
+        HP: <span id="hp-count" style="color: #ff6b6b;">3/3</span> &middot;
         Wave: <span id="wave-count">1/1</span> &middot;
         Score: <span id="score-count">0</span> &middot; Best: <span id="best-score">0</span> &middot;
         Pit KOs: <span id="pit-ko-count">0</span> &middot; Enemies: <span id="enemy-count">0</span>
@@ -137,6 +192,16 @@
         <h2 id="banner-title">LEVEL 1 COMPLETE!</h2>
         <p id="banner-subtitle">All enemies were knocked into the pits.<br />Score: <strong id="final-score">0</strong> &middot; Best: <strong id="final-best">0</strong></p>
         <button id="restart-btn" type="button">Next Level</button>
+      </div>
+    </div>
+    <div id="gameover-banner">
+      <div id="gameover-card">
+        <h2>GAME OVER</h2>
+        <p id="gameover-subtitle">You fell in battle.<br />Score: <strong id="go-score">0</strong> &middot; Best: <strong id="go-best">0</strong></p>
+        <div class="btn-row">
+          <button id="retry-btn" class="primary-danger-btn" type="button">Retry Level</button>
+          <button id="restart-all-btn" class="secondary-btn" type="button">Restart Game</button>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>
