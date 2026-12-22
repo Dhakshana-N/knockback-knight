@@ -13,11 +13,34 @@ export class Knight {
     this.radius = 0.55;
 
     this.velocity = new THREE.Vector3();
+    this.facingDirection = new THREE.Vector3(0, 0, 1);
     this.isGrounded = true;
+    this.isMoving = false;
+    this.isSprinting = false;
+    this.isDashing = false;
+
     this.walkSpeed = 6.5;
     this.sprintSpeed = 10.5;
-    this.jumpSpeed = 8.2;
+    this.groundAccel = 48.0;
+    this.groundDecel = 38.0;
+    this.airAccel = 18.0;
+    this.airDecel = 6.0;
+    this.turnSpeed = 14.0;
+
+    this.jumpSpeed = 8.4;
     this.gravity = 22.0;
+    this.coyoteTime = 0.12;
+    this.coyoteTimer = 0;
+    this.jumpBufferTime = 0.12;
+    this.jumpBufferTimer = 0;
+
+    this.dashSpeed = 18.0;
+    this.dashDuration = 0.18;
+    this.dashCooldown = 0.7;
+    this.dashTimer = 0;
+    this.dashCooldownTimer = 0;
+    this.dashDirection = new THREE.Vector3(0, 0, 1);
+
     this.animTime = 0;
 
     this.keys = new Set();
@@ -132,12 +155,26 @@ export class Knight {
   }
 
   #onKeyDown = (e) => {
+    if (e.code === 'Space' && !e.repeat) {
+      this.jumpBufferTimer = this.jumpBufferTime;
+    }
+    if ((e.code === 'ControlLeft' || e.code === 'KeyF') && !e.repeat) {
+      this.#tryDash();
+    }
     this.keys.add(e.code);
   };
 
   #onKeyUp = (e) => {
     this.keys.delete(e.code);
   };
+
+  #tryDash() {
+    if (this.dashCooldownTimer > 0 || this.isDashing) return;
+    this.isDashing = true;
+    this.dashTimer = this.dashDuration;
+    this.dashCooldownTimer = this.dashCooldown;
+    this.dashDirection.copy(this.facingDirection).normalize();
+  }
 
   update(dt, cameraYaw) {
     const moveInput = new THREE.Vector2(0, 0);
@@ -146,36 +183,67 @@ export class Knight {
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) moveInput.x -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) moveInput.x += 1;
 
-    const isMoving = moveInput.lengthSq() > 0;
-    const isSprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const speed = isSprinting ? this.sprintSpeed : this.walkSpeed;
+    this.isMoving = moveInput.lengthSq() > 0;
+    this.isSprinting =
+      this.isMoving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
+    const targetSpeed = this.isSprinting ? this.sprintSpeed : this.walkSpeed;
 
-    if (isMoving) {
+    // Timers
+    if (this.isGrounded) {
+      this.coyoteTimer = this.coyoteTime;
+    } else {
+      this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+    }
+    this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+    this.dashCooldownTimer = Math.max(0, this.dashCooldownTimer - dt);
+
+    // Camera-relative horizontal movement vector
+    const moveDir = new THREE.Vector3();
+    if (this.isMoving) {
       moveInput.normalize();
       const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
       const right = new THREE.Vector3(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
 
-      const moveDir = new THREE.Vector3()
+      moveDir
         .addScaledVector(forward, moveInput.y)
         .addScaledVector(right, moveInput.x)
         .normalize();
 
-      this.velocity.x = moveDir.x * speed;
-      this.velocity.z = moveDir.z * speed;
+      this.facingDirection.copy(moveDir);
 
       const targetYaw = Math.atan2(moveDir.x, moveDir.z);
       let diff = targetYaw - this.group.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      this.group.rotation.y += diff * Math.min(1, dt * 12);
-    } else {
-      this.velocity.x *= Math.max(0, 1 - dt * 12);
-      this.velocity.z *= Math.max(0, 1 - dt * 12);
+      this.group.rotation.y += diff * Math.min(1, dt * this.turnSpeed);
     }
 
-    if (this.keys.has('Space') && this.isGrounded) {
+    // Horizontal velocity: dash impulse vs normal acceleration/deceleration
+    if (this.isDashing) {
+      this.dashTimer -= dt;
+      this.velocity.x = this.dashDirection.x * this.dashSpeed;
+      this.velocity.z = this.dashDirection.z * this.dashSpeed;
+      if (this.dashTimer <= 0) {
+        this.isDashing = false;
+      }
+    } else {
+      const accel = this.isGrounded ? this.groundAccel : this.airAccel;
+      const decel = this.isGrounded ? this.groundDecel : this.airDecel;
+      const desiredX = this.isMoving ? moveDir.x * targetSpeed : 0;
+      const desiredZ = this.isMoving ? moveDir.z * targetSpeed : 0;
+      const rate = this.isMoving ? accel : decel;
+      const step = Math.min(1, rate * dt / Math.max(1, targetSpeed));
+
+      this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, desiredX, step);
+      this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, desiredZ, step);
+    }
+
+    // Jump with coyote time & jump buffer
+    if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
       this.velocity.y = this.jumpSpeed;
       this.isGrounded = false;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
     }
 
     this.velocity.y -= this.gravity * dt;
@@ -190,9 +258,14 @@ export class Knight {
     this.courtyard.resolveCollision(this.group.position, this.radius);
 
     // Procedural limb animation
-    if (isMoving && this.isGrounded) {
-      this.animTime += dt * (isSprinting ? 14 : 9);
-      const swing = Math.sin(this.animTime) * 0.55;
+    if (this.isDashing) {
+      this.leftLeg.rotation.x = 0.65;
+      this.rightLeg.rotation.x = -0.65;
+      this.leftArm.rotation.x = -0.4;
+      this.rightArm.rotation.x = -0.5;
+    } else if (this.isMoving && this.isGrounded) {
+      this.animTime += dt * (this.isSprinting ? 14 : 9);
+      const swing = Math.sin(this.animTime) * (this.isSprinting ? 0.68 : 0.5);
       this.leftLeg.rotation.x = swing;
       this.rightLeg.rotation.x = -swing;
       this.leftArm.rotation.x = -swing * 0.5;

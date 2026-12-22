@@ -23,6 +23,8 @@ export class KnightCamera {
 
     this.isDragging = false;
     this.lastPointer = { x: 0, y: 0 };
+    this.keys = new Set();
+    this.keyOrbitSpeed = 2.0;
     this.smoothedTarget = new THREE.Vector3().copy(target.position);
 
     this.#bindEvents();
@@ -34,6 +36,8 @@ export class KnightCamera {
     window.addEventListener('pointermove', this.#onPointerMove);
     window.addEventListener('pointerup', this.#onPointerUp);
     this.domElement.addEventListener('wheel', this.#onWheel, { passive: true });
+    window.addEventListener('keydown', this.#onKeyDown);
+    window.addEventListener('keyup', this.#onKeyUp);
     window.addEventListener('resize', this.#onResize);
   }
 
@@ -66,12 +70,23 @@ export class KnightCamera {
     );
   };
 
+  #onKeyDown = (e) => {
+    this.keys.add(e.code);
+  };
+
+  #onKeyUp = (e) => {
+    this.keys.delete(e.code);
+  };
+
   #onResize = () => {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
   };
 
   update(dt) {
+    if (this.keys.has('KeyQ')) this.yaw += this.keyOrbitSpeed * dt;
+    if (this.keys.has('KeyE')) this.yaw -= this.keyOrbitSpeed * dt;
+
     const lookTarget = new THREE.Vector3(
       this.target.position.x,
       this.target.position.y + 1.4,
@@ -96,6 +111,8 @@ export class KnightCamera {
     window.removeEventListener('pointermove', this.#onPointerMove);
     window.removeEventListener('pointerup', this.#onPointerUp);
     this.domElement.removeEventListener('wheel', this.#onWheel);
+    window.removeEventListener('keydown', this.#onKeyDown);
+    window.removeEventListener('keyup', this.#onKeyUp);
     window.removeEventListener('resize', this.#onResize);
   }
 }
