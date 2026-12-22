@@ -24,6 +24,7 @@ const restartBtn = document.getElementById('restart-btn');
 
 const BEST_SCORE_KEY = 'knockback-knight-best-score';
 const BASE_PIT_KO_POINTS = 100;
+const BASE_LAVA_KO_POINTS = 150;
 const COMBO_WINDOW = 4.0;
 
 let currentLevelIndex = 0;
@@ -97,12 +98,15 @@ function updateHud() {
   if (enemyCountEl) enemyCountEl.textContent = String(enemies.length);
 }
 
-function showDefeatToast(points, currentCombo) {
+function showDefeatToast(points, currentCombo, hazardType = 'pit') {
   if (!defeatToastEl) return;
+  const label = hazardType === 'lava' ? 'Lava KO!' : 'Pit KO!';
   defeatToastEl.textContent =
     currentCombo > 1
-      ? `Pit KO! +${points} (${currentCombo}x Combo)`
-      : `Pit KO! +${points}`;
+      ? `${label} +${points} (${currentCombo}x Combo)`
+      : `${label} +${points}`;
+  defeatToastEl.style.background =
+    hazardType === 'lava' ? 'rgba(235, 82, 24, 0.92)' : 'rgba(184, 56, 42, 0.9)';
   defeatToastEl.classList.add('show');
   toastTimer = 1.4;
 }
@@ -126,18 +130,19 @@ function showLevelCompleteScreen() {
   if (victoryBannerEl) victoryBannerEl.classList.add('show');
 }
 
-function awardHazardDefeat() {
+function awardHazardDefeat(hazardType = 'pit') {
   pitKOs++;
   combo = comboTimer > 0 ? combo + 1 : 1;
   comboTimer = COMBO_WINDOW;
-  const points = BASE_PIT_KO_POINTS * combo;
+  const basePoints = hazardType === 'lava' ? BASE_LAVA_KO_POINTS : BASE_PIT_KO_POINTS;
+  const points = basePoints * combo;
   score += points;
   if (score > bestScore) {
     bestScore = score;
     localStorage.setItem(BEST_SCORE_KEY, String(bestScore));
   }
   updateHud();
-  showDefeatToast(points, combo);
+  showDefeatToast(points, combo, hazardType);
 }
 
 if (restartBtn) {
@@ -229,17 +234,21 @@ function animate() {
     }
   }
 
-  // Enemies pit handling (fall into abyss and get defeated)
+  // Enemies pit/lava handling (fall into hazard and get defeated)
   for (let i = enemies.length - 1; i >= 0; i--) {
     const enemy = enemies[i];
     if (enemy.falling) {
       enemy.position.y -= 14 * dt;
       enemy.group.rotation.y += 6 * dt;
       enemy.group.scale.multiplyScalar(Math.max(0.01, 1 - dt * 2.5));
+      if (enemy.hazardType === 'lava' && enemy.bodyMat) {
+        enemy.bodyMat.emissive.setHex(0xff4d14);
+        enemy.bodyMat.emissiveIntensity = 1.4;
+      }
       if (enemy.position.y < -5) {
         sceneManager.scene.remove(enemy.group);
         enemies.splice(i, 1);
-        awardHazardDefeat();
+        awardHazardDefeat(enemy.hazardType ?? 'pit');
         if (enemies.length === 0) {
           showLevelCompleteScreen();
         }
@@ -247,8 +256,10 @@ function animate() {
       continue;
     }
     enemy.update(dt, knight.position, enemies);
-    if (enemy.position.y <= 0.05 && courtyard.getPitAt(enemy.position, 0.15)) {
+    const hazard = enemy.position.y <= 0.05 ? courtyard.getHazardTypeAt(enemy.position, 0.15) : null;
+    if (hazard) {
       enemy.falling = true;
+      enemy.hazardType = hazard;
     }
   }
 

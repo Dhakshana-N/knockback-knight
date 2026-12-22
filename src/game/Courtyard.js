@@ -256,14 +256,14 @@ export class Courtyard {
     this.pits = [];
 
     const isLava = this.theme === 'lava';
-    const abyssMat = new THREE.MeshBasicMaterial({
+    this.lavaMat = new THREE.MeshBasicMaterial({
       color: isLava ? 0xff4d14 : 0x090b10,
     });
     const rimMat = new THREE.MeshStandardMaterial({
       color: isLava ? 0x261714 : 0x3e4249,
       roughness: 0.92,
     });
-    const warningMat = new THREE.MeshBasicMaterial({
+    this.warningMat = new THREE.MeshBasicMaterial({
       color: isLava ? 0xffb347 : 0xb8382a,
       transparent: true,
       opacity: isLava ? 0.75 : 0.45,
@@ -279,10 +279,10 @@ export class Courtyard {
     for (const spec of pitSpecs) {
       this.pits.push(spec);
 
-      // Dark abyssal hole
+      // Dark abyssal hole or molten lava pool
       const hole = new THREE.Mesh(
         new THREE.CircleGeometry(spec.radius, 24),
-        abyssMat
+        this.lavaMat
       );
       hole.rotation.x = -Math.PI / 2;
       hole.position.set(spec.x, 0.02, spec.z);
@@ -301,7 +301,7 @@ export class Courtyard {
       // Subtle inner warning ring
       const warning = new THREE.Mesh(
         new THREE.RingGeometry(spec.radius - 0.35, spec.radius - 0.15, 24),
-        warningMat
+        this.warningMat
       );
       warning.rotation.x = -Math.PI / 2;
       warning.position.set(spec.x, 0.03, spec.z);
@@ -324,10 +324,21 @@ export class Courtyard {
     return null;
   }
 
+  /**
+   * Returns the hazard type ('lava' or 'pit') at the given position, or null.
+   */
+  getHazardTypeAt(position, margin = 0.25) {
+    if (!this.getPitAt(position, margin)) return null;
+    return this.theme === 'lava' ? 'lava' : 'pit';
+  }
+
   update(elapsedTime) {
     for (let i = 0; i < this.flames.length; i++) {
       const flicker = 0.9 + Math.sin(elapsedTime * 10 + i * 1.7) * 0.14;
       this.flames[i].scale.set(1, flicker, 1);
+    }
+    if (this.theme === 'lava' && this.warningMat) {
+      this.warningMat.opacity = 0.6 + Math.sin(elapsedTime * 4.5) * 0.2;
     }
   }
 
