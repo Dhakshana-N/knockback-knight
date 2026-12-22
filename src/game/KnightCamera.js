@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+
+/**
+ * Third-person follow camera for the Knight with mouse-drag orbit and scroll zoom.
+ */
+export class KnightCamera {
+  constructor(domElement, target) {
+    this.domElement = domElement;
+    this.target = target;
+
+    this.camera = new THREE.PerspectiveCamera(
+      55,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      160
+    );
+
+    this.yaw = 0;
+    this.pitch = 0.42;
+    this.distance = 8.5;
+    this.minDistance = 4.5;
+    this.maxDistance = 16;
+
+    this.isDragging = false;
+    this.lastPointer = { x: 0, y: 0 };
+    this.smoothedTarget = new THREE.Vector3().copy(target.position);
+
+    this.#bindEvents();
+    this.update(1);
+  }
+
+  #bindEvents() {
+    this.domElement.addEventListener('pointerdown', this.#onPointerDown);
+    window.addEventListener('pointermove', this.#onPointerMove);
+    window.addEventListener('pointerup', this.#onPointerUp);
+    this.domElement.addEventListener('wheel', this.#onWheel, { passive: true });
+    window.addEventListener('resize', this.#onResize);
+  }
+
+  #onPointerDown = (e) => {
+    this.isDragging = true;
+    this.lastPointer.x = e.clientX;
+    this.lastPointer.y = e.clientY;
+  };
+
+  #onPointerMove = (e) => {
+    if (!this.isDragging) return;
+    const dx = e.clientX - this.lastPointer.x;
+    const dy = e.clientY - this.lastPointer.y;
+    this.lastPointer.x = e.clientX;
+    this.lastPointer.y = e.clientY;
+
+    this.yaw -= dx * 0.0065;
+    this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.0055, 0.12, 1.25);
+  };
+
+  #onPointerUp = () => {
+    this.isDragging = false;
+  };
+
+  #onWheel = (e) => {
+    this.distance = THREE.MathUtils.clamp(
+      this.distance + e.deltaY * 0.005,
+      this.minDistance,
+      this.maxDistance
+    );
+  };
+
+  #onResize = () => {
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+  };
+
+  update(dt) {
+    const lookTarget = new THREE.Vector3(
+      this.target.position.x,
+      this.target.position.y + 1.4,
+      this.target.position.z
+    );
+
+    this.smoothedTarget.lerp(lookTarget, Math.min(1, dt * 10));
+
+    const horizDist = Math.cos(this.pitch) * this.distance;
+    const vertDist = Math.sin(this.pitch) * this.distance;
+
+    const camX = this.smoothedTarget.x + Math.sin(this.yaw) * horizDist;
+    const camZ = this.smoothedTarget.z + Math.cos(this.yaw) * horizDist;
+    const camY = Math.max(0.6, this.smoothedTarget.y + vertDist);
+
+    this.camera.position.set(camX, camY, camZ);
+    this.camera.lookAt(this.smoothedTarget);
+  }
+
+  dispose() {
+    this.domElement.removeEventListener('pointerdown', this.#onPointerDown);
+    window.removeEventListener('pointermove', this.#onPointerMove);
+    window.removeEventListener('pointerup', this.#onPointerUp);
+    this.domElement.removeEventListener('wheel', this.#onWheel);
+    window.removeEventListener('resize', this.#onResize);
+  }
+}

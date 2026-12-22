@@ -1,0 +1,242 @@
+import * as THREE from 'three';
+
+/**
+ * Builds the castle courtyard environment and exposes simple collision bounds.
+ */
+export class Courtyard {
+  constructor(scene) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    this.halfSize = 22;
+    this.obstacles = [];
+    this.flames = [];
+
+    this.#buildFloor();
+    this.#buildPerimeterWalls();
+    this.#buildCornerTowers();
+    this.#buildGatehouse();
+    this.#buildCenterpiece();
+    this.#buildBraziers();
+
+    this.scene.add(this.group);
+  }
+
+  #buildFloor() {
+    const size = this.halfSize * 2 + 4;
+    const floorGeo = new THREE.PlaneGeometry(size, size);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x6f7378,
+      roughness: 0.92,
+      metalness: 0.05,
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    this.group.add(floor);
+
+    // Subtle stone tile grid lines
+    const grid = new THREE.GridHelper(this.halfSize * 2, 22, 0x4b4e54, 0x585c62);
+    grid.position.y = 0.01;
+    this.group.add(grid);
+  }
+
+  #buildPerimeterWalls() {
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: 0x7c8087,
+      roughness: 0.88,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: 0x5e6268,
+      roughness: 0.9,
+    });
+
+    const wallHeight = 5.5;
+    const wallThickness = 2.2;
+    const span = this.halfSize * 2;
+    const offset = this.halfSize + wallThickness / 2;
+
+    const addWallSegment = (x, z, width, depth) => {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(width, wallHeight, depth), wallMat);
+      wall.position.set(x, wallHeight / 2, z);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      this.group.add(wall);
+
+      // Battlements (crenellations)
+      const isHorizontal = width > depth;
+      const length = isHorizontal ? width : depth;
+      const count = Math.floor(length / 2.6);
+      for (let i = 0; i < count; i++) {
+        const t = -length / 2 + 1.3 + i * 2.6;
+        const merlon = new THREE.Mesh(
+          new THREE.BoxGeometry(isHorizontal ? 1.4 : wallThickness * 0.85, 1.1, isHorizontal ? wallThickness * 0.85 : 1.4),
+          trimMat
+        );
+        merlon.position.set(
+          isHorizontal ? x + t : x,
+          wallHeight + 0.55,
+          isHorizontal ? z : z + t
+        );
+        merlon.castShadow = true;
+        merlon.receiveShadow = true;
+        this.group.add(merlon);
+      }
+    };
+
+    // North, East, West full walls
+    addWallSegment(0, -offset, span, wallThickness);
+    addWallSegment(offset, 0, wallThickness, span);
+    addWallSegment(-offset, 0, wallThickness, span);
+
+    // South wall split around gatehouse
+    const sideWidth = (span - 8) / 2;
+    addWallSegment(-this.halfSize + sideWidth / 2, offset, sideWidth, wallThickness);
+    addWallSegment(this.halfSize - sideWidth / 2, offset, sideWidth, wallThickness);
+  }
+
+  #buildCornerTowers() {
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x6c7078, roughness: 0.86 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x3f4a5c, roughness: 0.7 });
+    const offset = this.halfSize + 1.1;
+
+    const corners = [
+      [-offset, -offset],
+      [offset, -offset],
+      [-offset, offset],
+      [offset, offset],
+    ];
+
+    for (const [x, z] of corners) {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, 10, 12), towerMat);
+      tower.position.set(x, 5, z);
+      tower.castShadow = true;
+      tower.receiveShadow = true;
+      this.group.add(tower);
+
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 3.6, 12), roofMat);
+      roof.position.set(x, 11.8, z);
+      roof.castShadow = true;
+      this.group.add(roof);
+    }
+  }
+
+  #buildGatehouse() {
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x646870, roughness: 0.88 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x4e3524, roughness: 0.9 });
+    const z = this.halfSize + 1.1;
+
+    // Gate pillars
+    for (const x of [-4.2, 4.2]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 8, 2.8), stoneMat);
+      pillar.position.set(x, 4, z);
+      pillar.castShadow = true;
+      pillar.receiveShadow = true;
+      this.group.add(pillar);
+    }
+
+    // Gate lintel
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(10.8, 2.4, 2.8), stoneMat);
+    lintel.position.set(0, 7.2, z);
+    lintel.castShadow = true;
+    lintel.receiveShadow = true;
+    this.group.add(lintel);
+
+    // Closed portcullis / heavy gate doors
+    const gate = new THREE.Mesh(new THREE.BoxGeometry(6.2, 6, 0.5), woodMat);
+    gate.position.set(0, 3, z);
+    gate.castShadow = true;
+    gate.receiveShadow = true;
+    this.group.add(gate);
+  }
+
+  #buildCenterpiece() {
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x858990, roughness: 0.8 });
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x3b82a6,
+      roughness: 0.15,
+      metalness: 0.25,
+    });
+
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.9, 16), stoneMat);
+    basin.position.set(0, 0.45, 0);
+    basin.castShadow = true;
+    basin.receiveShadow = true;
+    this.group.add(basin);
+
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.78, 16), waterMat);
+    water.position.set(0, 0.52, 0);
+    water.receiveShadow = true;
+    this.group.add(water);
+
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 2.4, 12), stoneMat);
+    spire.position.set(0, 1.5, 0);
+    spire.castShadow = true;
+    this.group.add(spire);
+
+    this.obstacles.push({ x: 0, z: 0, radius: 3.6 });
+  }
+
+  #buildBraziers() {
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x2a2d34,
+      roughness: 0.5,
+      metalness: 0.7,
+    });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xff8c2b });
+
+    const positions = [
+      [-8, -8],
+      [8, -8],
+      [-8, 8],
+      [8, 8],
+    ];
+
+    for (const [x, z] of positions) {
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 1.2, 8), ironMat);
+      stand.position.set(x, 0.6, z);
+      stand.castShadow = true;
+      stand.receiveShadow = true;
+      this.group.add(stand);
+
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.7, 6), flameMat);
+      flame.position.set(x, 1.45, z);
+      this.group.add(flame);
+      this.flames.push(flame);
+
+      const light = new THREE.PointLight(0xff8a33, 4.5, 14, 1.8);
+      light.position.set(x, 1.8, z);
+      this.group.add(light);
+
+      this.obstacles.push({ x, z, radius: 0.75 });
+    }
+  }
+
+  update(elapsedTime) {
+    for (let i = 0; i < this.flames.length; i++) {
+      const flicker = 0.9 + Math.sin(elapsedTime * 10 + i * 1.7) * 0.14;
+      this.flames[i].scale.set(1, flicker, 1);
+    }
+  }
+
+  /**
+   * Keeps an entity inside the courtyard walls and outside solid obstacles.
+   */
+  resolveCollision(position, entityRadius) {
+    const limit = this.halfSize - entityRadius;
+    position.x = Math.max(-limit, Math.min(limit, position.x));
+    position.z = Math.max(-limit, Math.min(limit, position.z));
+
+    for (const obs of this.obstacles) {
+      const dx = position.x - obs.x;
+      const dz = position.z - obs.z;
+      const minDist = obs.radius + entityRadius;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < minDist * minDist && distSq > 1e-6) {
+        const dist = Math.sqrt(distSq);
+        const push = (minDist - dist) / dist;
+        position.x += dx * push;
+        position.z += dz * push;
+      }
+    }
+  }
+}
