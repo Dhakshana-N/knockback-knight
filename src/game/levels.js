@@ -43,7 +43,7 @@ export const LEVELS = [
     enemies: [
       { x: -5, z: -2, moveSpeed: 3.9, mass: 0.9, color: 0x4f3548 },
       { x: 5, z: -2, moveSpeed: 3.9, mass: 0.9, color: 0x4a3b52 },
-      { x: 0, z: -10, moveSpeed: 3.3, mass: 1.35, color: 0x344352 },
+      { x: 0, z: -10, type: 'heavy', moveSpeed: 2.9, mass: 1.65, knockbackResistance: 0.65, color: 0x2f3b4a },
       { x: -13, z: -1, moveSpeed: 3.6, mass: 1.0, color: 0x3b483d },
       { x: 13, z: -1, moveSpeed: 3.6, mass: 1.0, color: 0x5c3832 },
       { x: 0, z: -4.5, moveSpeed: 4.1, mass: 0.85, color: 0x6b2f2f },
@@ -65,8 +65,8 @@ export const LEVELS = [
     enemies: [
       { x: -5, z: -3, moveSpeed: 4.1, mass: 0.95, color: 0x6b241c },
       { x: 5, z: -3, moveSpeed: 4.1, mass: 0.95, color: 0x6b241c },
-      { x: -2.5, z: -9, moveSpeed: 3.5, mass: 1.4, color: 0x2b2429 },
-      { x: 2.5, z: -9, moveSpeed: 3.5, mass: 1.4, color: 0x2b2429 },
+      { x: -2.5, z: -9, type: 'heavy', moveSpeed: 3.0, mass: 1.75, knockbackResistance: 0.6, color: 0x2b2429 },
+      { x: 2.5, z: -9, type: 'heavy', moveSpeed: 3.0, mass: 1.75, knockbackResistance: 0.6, color: 0x2b2429 },
       { x: -14, z: 0, moveSpeed: 4.3, mass: 0.85, color: 0x8f341b },
       { x: 14, z: 0, moveSpeed: 4.3, mass: 0.85, color: 0x8f341b },
       { x: 0, z: 4, moveSpeed: 3.9, mass: 1.05, color: 0x542222 },

@@ -11,15 +11,21 @@ export class Enemy {
     this.scene = scene;
     this.courtyard = courtyard;
 
-    this.radius = options.radius ?? 0.55;
+    this.radius = options.radius ?? (options.isHeavy || (options.mass ?? 1) >= 1.35 ? 0.72 : 0.55);
     this.mass = options.mass ?? 1.0;
+    this.isHeavy = options.isHeavy ?? options.type === 'heavy' ?? this.mass >= 1.35;
+    this.knockbackResistance = options.knockbackResistance ?? (this.isHeavy ? 0.6 : 1.0);
+    this.stunDuration = options.stunDuration ?? (this.isHeavy ? 0.28 : 0.42);
     this.drag = options.drag ?? 5.2;
-    this.moveSpeed = options.moveSpeed ?? 3.6;
+    this.moveSpeed = options.moveSpeed ?? (this.isHeavy ? 2.8 : 3.6);
     this.stopDistance = options.stopDistance ?? 1.35;
-    this.turnSpeed = 9.0;
+    this.turnSpeed = this.isHeavy ? 6.5 : 9.0;
 
     this.group = new THREE.Group();
     this.group.position.set(x, 0, z);
+    if (this.isHeavy) {
+      this.group.scale.set(1.26, 1.2, 1.26);
+    }
 
     this.velocity = new THREE.Vector3();
     this.gravity = 22.0;
@@ -86,12 +92,36 @@ export class Enemy {
     this.rightArm.position.set(0.42, 1.0, 0);
     this.rightArm.castShadow = true;
     this.group.add(this.rightArm);
+
+    if (this.isHeavy) {
+      const armorMat = new THREE.MeshStandardMaterial({
+        color: 0x3b3f4a,
+        roughness: 0.4,
+        metalness: 0.75,
+      });
+      // Thick shoulder pauldrons
+      const leftPauldron = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.38), armorMat);
+      leftPauldron.position.set(-0.46, 1.3, 0);
+      leftPauldron.castShadow = true;
+      this.group.add(leftPauldron);
+
+      const rightPauldron = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.38), armorMat);
+      rightPauldron.position.set(0.46, 1.3, 0);
+      rightPauldron.castShadow = true;
+      this.group.add(rightPauldron);
+
+      // Heavy iron crown/helm crest
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.5), armorMat);
+      crest.position.set(0, 1.8, 0);
+      crest.castShadow = true;
+      this.group.add(crest);
+    }
   }
 
   applyKnockback(impulse) {
-    this.velocity.add(impulse);
+    this.velocity.addScaledVector(impulse, this.knockbackResistance);
     this.hitFlashTimer = 0.2;
-    this.stunTimer = 0.42;
+    this.stunTimer = this.stunDuration;
   }
 
   update(dt, knightPosition, otherEnemies = []) {
