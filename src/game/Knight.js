@@ -41,10 +41,22 @@ export class Knight {
     this.dashCooldownTimer = 0;
     this.dashDirection = new THREE.Vector3(0, 0, 1);
 
-    this.animTime = 0;
+    this.attackRange = 3.2;
+    this.attackHalfAngle = Math.PI * 0.48;
+    this.attackForce = 15.5;
+    this.attackUpForce = 5.2;
+    this.attackDuration = 0.22;
+    this.attackCooldown = 0.42;
+    this.attackTimer = 0;
+    this.attackCooldownTimer = 0;
+    this.isAttacking = false;
+    this.onAttack = null;
 
+    this.animTime = 0;
     this.keys = new Set();
+    this.pointerDownPos = null;
     this.#buildMesh();
+    this.#buildShockwaveMesh();
     this.#bindInput();
 
     this.scene.add(this.group);
@@ -149,10 +161,44 @@ export class Knight {
     this.group.add(this.rightArm);
   }
 
+  #buildShockwaveMesh() {
+    const geo = new THREE.RingGeometry(0.6, 1.0, 24, 1, -this.attackHalfAngle, this.attackHalfAngle * 2);
+    geo.rotateX(-Math.PI / 2);
+    this.shockwaveMat = new THREE.MeshBasicMaterial({
+      color: 0xf6c453,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.shockwaveMesh = new THREE.Mesh(geo, this.shockwaveMat);
+    this.shockwaveMesh.position.y = 0.25;
+    this.shockwaveMesh.visible = false;
+    this.scene.add(this.shockwaveMesh);
+  }
+
   #bindInput() {
     window.addEventListener('keydown', this.#onKeyDown);
     window.addEventListener('keyup', this.#onKeyUp);
+    window.addEventListener('pointerdown', this.#onPointerDown);
+    window.addEventListener('pointerup', this.#onPointerUp);
   }
+
+  #onPointerDown = (e) => {
+    if (e.button !== 0) return;
+    this.pointerDownPos = { x: e.clientX, y: e.clientY };
+  };
+
+  #onPointerUp = (e) => {
+    if (e.button !== 0 || !this.pointerDownPos) return;
+    const dx = e.clientX - this.pointerDownPos.x;
+    const dy = e.clientY - this.pointerDownPos.y;
+    this.pointerDownPos = null;
+    // Trigger attack on a quick click (not a camera orbit drag)
+    if (dx * dx + dy * dy < 36) {
+      this.#tryAttack();
+    }
+  };
 
   #onKeyDown = (e) => {
     if (e.code === 'Space' && !e.repeat) {
@@ -161,12 +207,42 @@ export class Knight {
     if ((e.code === 'ControlLeft' || e.code === 'KeyF') && !e.repeat) {
       this.#tryDash();
     }
+    if ((e.code === 'KeyJ' || e.code === 'KeyK' || e.code === 'Enter') && !e.repeat) {
+      this.#tryAttack();
+    }
     this.keys.add(e.code);
   };
 
   #onKeyUp = (e) => {
     this.keys.delete(e.code);
   };
+
+  #tryAttack() {
+    if (this.attackCooldownTimer > 0 || this.isAttacking) return;
+    this.isAttacking = true;
+    this.attackTimer = this.attackDuration;
+    this.attackCooldownTimer = this.attackCooldown;
+
+    // Position and align shockwave ring in front of the knight
+    this.shockwaveMesh.visible = true;
+    this.shockwaveMesh.position.set(this.group.position.x, this.group.position.y + 0.3, this.group.position.z);
+    // Align local +X (center of RingGeometry arc) to knight's facingDirection
+    const yaw = Math.atan2(-this.facingDirection.z, this.facingDirection.x);
+    this.shockwaveMesh.rotation.y = yaw;
+    this.shockwaveMesh.scale.set(0.6, 0.6, 0.6);
+    this.shockwaveMat.opacity = 0.85;
+
+    if (typeof this.onAttack === 'function') {
+      this.onAttack(
+        this.group.position,
+        this.facingDirection,
+        this.attackRange,
+        this.attackHalfAngle,
+        this.attackForce,
+        this.attackUpForce
+      );
+    }
+  }
 
   #tryDash() {
     if (this.dashCooldownTimer > 0 || this.isDashing) return;
@@ -196,6 +272,19 @@ export class Knight {
     }
     this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
     this.dashCooldownTimer = Math.max(0, this.dashCooldownTimer - dt);
+    this.attackCooldownTimer = Math.max(0, this.attackCooldownTimer - dt);
+
+    if (this.isAttacking) {
+      this.attackTimer -= dt;
+      const progress = 1 - Math.max(0, this.attackTimer) / this.attackDuration;
+      const scale = 0.6 + progress * (this.attackRange - 0.3);
+      this.shockwaveMesh.scale.set(scale, scale, scale);
+      this.shockwaveMat.opacity = (1 - progress) * 0.85;
+      if (this.attackTimer <= 0) {
+        this.isAttacking = false;
+        this.shockwaveMesh.visible = false;
+      }
+    }
 
     // Camera-relative horizontal movement vector
     const moveDir = new THREE.Vector3();
@@ -258,11 +347,18 @@ export class Knight {
     this.courtyard.resolveCollision(this.group.position, this.radius);
 
     // Procedural limb animation
-    if (this.isDashing) {
+    if (this.isAttacking) {
+      const progress = 1 - Math.max(0, this.attackTimer) / this.attackDuration;
+      const swingArc = Math.sin(progress * Math.PI);
+      this.rightArm.rotation.x = -0.35 - swingArc * 1.1;
+      this.rightArm.rotation.y = -0.6 + progress * 1.8;
+      this.leftArm.rotation.x = -0.3;
+    } else if (this.isDashing) {
       this.leftLeg.rotation.x = 0.65;
       this.rightLeg.rotation.x = -0.65;
       this.leftArm.rotation.x = -0.4;
       this.rightArm.rotation.x = -0.5;
+      this.rightArm.rotation.y *= 0.8;
     } else if (this.isMoving && this.isGrounded) {
       this.animTime += dt * (this.isSprinting ? 14 : 9);
       const swing = Math.sin(this.animTime) * (this.isSprinting ? 0.68 : 0.5);
@@ -270,11 +366,13 @@ export class Knight {
       this.rightLeg.rotation.x = -swing;
       this.leftArm.rotation.x = -swing * 0.5;
       this.rightArm.rotation.x = swing * 0.5;
+      this.rightArm.rotation.y *= 0.8;
     } else {
       this.leftLeg.rotation.x *= 0.85;
       this.rightLeg.rotation.x *= 0.85;
       this.leftArm.rotation.x *= 0.85;
       this.rightArm.rotation.x *= 0.85;
+      this.rightArm.rotation.y *= 0.8;
     }
   }
 
@@ -285,5 +383,7 @@ export class Knight {
   dispose() {
     window.removeEventListener('keydown', this.#onKeyDown);
     window.removeEventListener('keyup', this.#onKeyUp);
+    window.removeEventListener('pointerdown', this.#onPointerDown);
+    window.removeEventListener('pointerup', this.#onPointerUp);
   }
 }
