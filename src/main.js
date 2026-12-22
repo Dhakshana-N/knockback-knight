@@ -18,6 +18,7 @@ const finalScoreEl = document.getElementById('final-score');
 const finalBestEl = document.getElementById('final-best');
 const pitKoEl = document.getElementById('pit-ko-count');
 const enemyCountEl = document.getElementById('enemy-count');
+const chargeBarEl = document.getElementById('charge-bar');
 const defeatToastEl = document.getElementById('defeat-toast');
 const victoryBannerEl = document.getElementById('victory-banner');
 const restartBtn = document.getElementById('restart-btn');
@@ -160,8 +161,9 @@ loadLevel(0, true);
 
 const toTarget = new THREE.Vector3();
 
-knight.onAttack = (origin, direction, range, halfAngle, _force, upForce) => {
+knight.onAttack = (origin, direction, range, halfAngle, _force, upForce, chargeRatio = 0) => {
   const cosLimit = Math.cos(halfAngle);
+  const chargeBoost = 1 + chargeRatio * 0.85;
   const targets = [...dummies, ...enemies];
   for (const target of targets) {
     if (target.falling) continue;
@@ -177,8 +179,8 @@ knight.onAttack = (origin, direction, range, halfAngle, _force, upForce) => {
         facingDirection: direction,
         targetPosition: target.position,
         range: range + target.radius,
-        minDistance: 2.2,
-        maxDistance: 6.5,
+        minDistance: 2.2 * chargeBoost,
+        maxDistance: 6.5 * chargeBoost,
         facingWeight: 0.35,
         drag: target.drag,
         mass: target.mass,
@@ -208,6 +210,10 @@ function animate() {
   }
 
   knight.update(dt, knightCamera.yaw);
+  if (chargeBarEl) {
+    chargeBarEl.style.width = `${Math.round(knight.chargeRatio * 100)}%`;
+    chargeBarEl.style.background = knight.chargeRatio >= 0.85 ? '#ff6e1f' : '#f6c453';
+  }
 
   // Knight pit hazard: respawn safely at courtyard start if stepping into a pit
   if (knight.isGrounded && courtyard.getPitAt(knight.position, 0.35)) {

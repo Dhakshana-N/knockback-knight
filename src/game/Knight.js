@@ -50,6 +50,12 @@ export class Knight {
     this.attackTimer = 0;
     this.attackCooldownTimer = 0;
     this.isAttacking = false;
+
+    this.isCharging = false;
+    this.chargeTime = 0;
+    this.maxChargeTime = 0.85;
+    this.chargeRatio = 0;
+    this.attackChargeRatio = 0;
     this.onAttack = null;
 
     this.animTime = 0;
@@ -187,6 +193,7 @@ export class Knight {
   #onPointerDown = (e) => {
     if (e.button !== 0) return;
     this.pointerDownPos = { x: e.clientX, y: e.clientY };
+    this.#startCharge();
   };
 
   #onPointerUp = (e) => {
@@ -194,10 +201,12 @@ export class Knight {
     const dx = e.clientX - this.pointerDownPos.x;
     const dy = e.clientY - this.pointerDownPos.y;
     this.pointerDownPos = null;
-    // Trigger attack on a quick click (not a camera orbit drag)
-    if (dx * dx + dy * dy < 36) {
-      this.#tryAttack();
+    // If the user dragged to orbit the camera, cancel the charge
+    if (dx * dx + dy * dy >= 36) {
+      this.#cancelCharge();
+      return;
     }
+    this.#releaseCharge();
   };
 
   #onKeyDown = (e) => {
@@ -208,20 +217,52 @@ export class Knight {
       this.#tryDash();
     }
     if ((e.code === 'KeyJ' || e.code === 'KeyK' || e.code === 'Enter') && !e.repeat) {
-      this.#tryAttack();
+      this.#startCharge();
     }
     this.keys.add(e.code);
   };
 
   #onKeyUp = (e) => {
+    if (e.code === 'KeyJ' || e.code === 'KeyK' || e.code === 'Enter') {
+      this.#releaseCharge();
+    }
     this.keys.delete(e.code);
   };
 
-  #tryAttack() {
+  #startCharge() {
+    if (this.attackCooldownTimer > 0 || this.isAttacking) return;
+    this.isCharging = true;
+    this.chargeTime = 0;
+    this.chargeRatio = 0;
+  }
+
+  #cancelCharge() {
+    this.isCharging = false;
+    this.chargeTime = 0;
+    this.chargeRatio = 0;
+    if (!this.isAttacking) {
+      this.shockwaveMesh.visible = false;
+    }
+  }
+
+  #releaseCharge() {
+    if (!this.isCharging) return;
+    const ratio = this.chargeRatio;
+    this.isCharging = false;
+    this.chargeTime = 0;
+    this.chargeRatio = 0;
+    this.#tryAttack(ratio);
+  }
+
+  #tryAttack(chargeRatio = 0) {
     if (this.attackCooldownTimer > 0 || this.isAttacking) return;
     this.isAttacking = true;
+    this.attackChargeRatio = chargeRatio;
     this.attackTimer = this.attackDuration;
     this.attackCooldownTimer = this.attackCooldown;
+
+    const effectiveRange = this.attackRange + chargeRatio * 1.4;
+    const isFullCharge = chargeRatio >= 0.85;
 
     // Position and align shockwave ring in front of the knight
     this.shockwaveMesh.visible = true;
@@ -230,16 +271,18 @@ export class Knight {
     const yaw = Math.atan2(-this.facingDirection.z, this.facingDirection.x);
     this.shockwaveMesh.rotation.y = yaw;
     this.shockwaveMesh.scale.set(0.6, 0.6, 0.6);
-    this.shockwaveMat.opacity = 0.85;
+    this.shockwaveMat.color.setHex(isFullCharge ? 0xff6e1f : 0xf6c453);
+    this.shockwaveMat.opacity = isFullCharge ? 1.0 : 0.85;
 
     if (typeof this.onAttack === 'function') {
       this.onAttack(
         this.group.position,
         this.facingDirection,
-        this.attackRange,
+        effectiveRange,
         this.attackHalfAngle,
-        this.attackForce,
-        this.attackUpForce
+        this.attackForce * (1 + chargeRatio * 0.85),
+        this.attackUpForce * (1 + chargeRatio * 0.5),
+        chargeRatio
       );
     }
   }
@@ -274,12 +317,25 @@ export class Knight {
     this.dashCooldownTimer = Math.max(0, this.dashCooldownTimer - dt);
     this.attackCooldownTimer = Math.max(0, this.attackCooldownTimer - dt);
 
+    if (this.isCharging) {
+      this.chargeTime = Math.min(this.maxChargeTime, this.chargeTime + dt);
+      this.chargeRatio = this.chargeTime / this.maxChargeTime;
+      const previewScale = 0.8 + this.chargeRatio * 1.4;
+      this.shockwaveMesh.visible = true;
+      this.shockwaveMesh.position.set(this.group.position.x, this.group.position.y + 0.25, this.group.position.z);
+      this.shockwaveMesh.rotation.y = Math.atan2(-this.facingDirection.z, this.facingDirection.x);
+      this.shockwaveMesh.scale.set(previewScale, previewScale, previewScale);
+      this.shockwaveMat.color.setHex(this.chargeRatio >= 0.85 ? 0xff6e1f : 0xf6c453);
+      this.shockwaveMat.opacity = 0.3 + this.chargeRatio * 0.4;
+    }
+
     if (this.isAttacking) {
       this.attackTimer -= dt;
       const progress = 1 - Math.max(0, this.attackTimer) / this.attackDuration;
-      const scale = 0.6 + progress * (this.attackRange - 0.3);
+      const effectiveRange = this.attackRange + this.attackChargeRatio * 1.4;
+      const scale = 0.6 + progress * (effectiveRange - 0.3);
       this.shockwaveMesh.scale.set(scale, scale, scale);
-      this.shockwaveMat.opacity = (1 - progress) * 0.85;
+      this.shockwaveMat.opacity = (1 - progress) * 0.9;
       if (this.attackTimer <= 0) {
         this.isAttacking = false;
         this.shockwaveMesh.visible = false;
