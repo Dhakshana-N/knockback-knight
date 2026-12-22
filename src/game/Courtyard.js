@@ -10,6 +10,7 @@ export class Courtyard {
     this.halfSize = 22;
     this.obstacles = [];
     this.pits = [];
+    this.pitGroup = new THREE.Group();
     this.flames = [];
 
     this.#buildFloor();
@@ -18,7 +19,8 @@ export class Courtyard {
     this.#buildGatehouse();
     this.#buildCenterpiece();
     this.#buildBraziers();
-    this.#buildPits(pitSpecs);
+    this.group.add(this.pitGroup);
+    this.setPits(pitSpecs);
 
     this.scene.add(this.group);
   }
@@ -213,6 +215,14 @@ export class Courtyard {
     }
   }
 
+  setPits(customSpecs) {
+    while (this.pitGroup.children.length > 0) {
+      this.pitGroup.remove(this.pitGroup.children[0]);
+    }
+    this.pits = [];
+    this.#buildPits(customSpecs);
+  }
+
   #buildPits(customSpecs) {
     const abyssMat = new THREE.MeshBasicMaterial({ color: 0x090b10 });
     const rimMat = new THREE.MeshStandardMaterial({
@@ -242,7 +252,7 @@ export class Courtyard {
       );
       hole.rotation.x = -Math.PI / 2;
       hole.position.set(spec.x, 0.02, spec.z);
-      this.group.add(hole);
+      this.pitGroup.add(hole);
 
       // Stone rim around the pit edge
       const rim = new THREE.Mesh(
@@ -252,7 +262,7 @@ export class Courtyard {
       rim.rotation.x = Math.PI / 2;
       rim.position.set(spec.x, 0.06, spec.z);
       rim.receiveShadow = true;
-      this.group.add(rim);
+      this.pitGroup.add(rim);
 
       // Subtle inner warning ring
       const warning = new THREE.Mesh(
@@ -261,7 +271,7 @@ export class Courtyard {
       );
       warning.rotation.x = -Math.PI / 2;
       warning.position.set(spec.x, 0.03, spec.z);
-      this.group.add(warning);
+      this.pitGroup.add(warning);
     }
   }
 

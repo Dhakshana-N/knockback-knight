@@ -119,7 +119,7 @@
   <body>
     <canvas id="game-canvas"></canvas>
     <div id="hud">
-      <h1>KNOCKBACK KNIGHT</h1>
+      <h1>KNOCKBACK KNIGHT &mdash; <span id="level-label">Level 1</span></h1>
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move &middot; <kbd>Shift</kbd> Sprint &middot; <kbd>Space</kbd> Jump &middot; <kbd>F</kbd>/<kbd>Ctrl</kbd> Dash</div>
       <div><kbd>Click</kbd> / <kbd>J</kbd> Knockback Attack &middot; <kbd>Drag</kbd> / <kbd>Q</kbd><kbd>E</kbd> Orbit &middot; <kbd>Scroll</kbd> Zoom</div>
       <div style="margin-top: 6px; color: #f6c453; font-weight: 600;">
@@ -130,9 +130,9 @@
     <div id="defeat-toast">Enemy Defeated!</div>
     <div id="victory-banner">
       <div id="victory-card">
-        <h2>COURTYARD CLEARED!</h2>
-        <p>All enemies were knocked into the pits.<br />Final Score: <strong id="final-score">0</strong> &middot; Best: <strong id="final-best">0</strong></p>
-        <button id="restart-btn" type="button">Play Again</button>
+        <h2 id="banner-title">LEVEL 1 COMPLETE!</h2>
+        <p id="banner-subtitle">All enemies were knocked into the pits.<br />Score: <strong id="final-score">0</strong> &middot; Best: <strong id="final-best">0</strong></p>
+        <button id="restart-btn" type="button">Next Level</button>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>

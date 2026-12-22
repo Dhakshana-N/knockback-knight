@@ -9,8 +9,11 @@ import { computePush } from './game/Knockback.js';
 import { LEVELS } from './game/levels.js';
 
 const canvas = document.getElementById('game-canvas');
+const levelLabelEl = document.getElementById('level-label');
 const scoreEl = document.getElementById('score-count');
 const bestScoreEl = document.getElementById('best-score');
+const bannerTitleEl = document.getElementById('banner-title');
+const bannerSubtitleEl = document.getElementById('banner-subtitle');
 const finalScoreEl = document.getElementById('final-score');
 const finalBestEl = document.getElementById('final-best');
 const pitKoEl = document.getElementById('pit-ko-count');
@@ -23,7 +26,8 @@ const BEST_SCORE_KEY = 'knockback-knight-best-score';
 const BASE_PIT_KO_POINTS = 100;
 const COMBO_WINDOW = 4.0;
 
-const currentLevel = LEVELS[0];
+let currentLevelIndex = 0;
+let currentLevel = LEVELS[currentLevelIndex];
 
 const sceneManager = new SceneManager(canvas);
 const courtyard = new Courtyard(sceneManager.scene, currentLevel.pits);
@@ -31,17 +35,7 @@ const knight = new Knight(sceneManager.scene, courtyard);
 knight.position.set(currentLevel.knightSpawn.x, 0, currentLevel.knightSpawn.z);
 const knightCamera = new KnightCamera(canvas, knight);
 
-// Training dummies with varied masses (remember spawn positions to reset after pit falls)
-const dummies = currentLevel.dummies.map(
-  (spec) => new TargetDummy(sceneManager.scene, courtyard, spec.x, spec.z, { mass: spec.mass })
-);
-for (const dummy of dummies) {
-  dummy.spawn = dummy.position.clone();
-  dummy.falling = false;
-}
-
-const enemySpawns = currentLevel.enemies;
-
+let dummies = [];
 let enemies = [];
 let pitKOs = 0;
 let score = 0;
@@ -50,18 +44,48 @@ let combo = 0;
 let comboTimer = 0;
 let toastTimer = 0;
 
-function spawnEnemies() {
+function spawnLevelEntities() {
+  for (const dummy of dummies) {
+    sceneManager.scene.remove(dummy.group);
+  }
+  dummies = currentLevel.dummies.map((spec) => {
+    const dummy = new TargetDummy(sceneManager.scene, courtyard, spec.x, spec.z, {
+      mass: spec.mass,
+    });
+    dummy.spawn = dummy.position.clone();
+    dummy.falling = false;
+    return dummy;
+  });
+
   for (const enemy of enemies) {
     sceneManager.scene.remove(enemy.group);
   }
-  enemies = enemySpawns.map((spec) => {
+  enemies = currentLevel.enemies.map((spec) => {
     const enemy = new Enemy(sceneManager.scene, courtyard, spec.x, spec.z, spec);
     enemy.falling = false;
     return enemy;
   });
 }
 
+function loadLevel(index, resetScore = false) {
+  currentLevelIndex = index;
+  currentLevel = LEVELS[currentLevelIndex];
+  courtyard.setPits(currentLevel.pits);
+  knight.position.set(currentLevel.knightSpawn.x, 0, currentLevel.knightSpawn.z);
+  knight.velocity.set(0, 0, 0);
+  combo = 0;
+  comboTimer = 0;
+  if (resetScore) {
+    pitKOs = 0;
+    score = 0;
+  }
+  spawnLevelEntities();
+  if (victoryBannerEl) victoryBannerEl.classList.remove('show');
+  updateHud();
+}
+
 function updateHud() {
+  if (levelLabelEl) levelLabelEl.textContent = `Level ${currentLevel.id}: ${currentLevel.name}`;
   if (scoreEl) scoreEl.textContent = String(score);
   if (bestScoreEl) bestScoreEl.textContent = String(bestScore);
   if (finalScoreEl) finalScoreEl.textContent = String(score);
@@ -80,6 +104,25 @@ function showDefeatToast(points, currentCombo) {
   toastTimer = 1.4;
 }
 
+function showLevelCompleteScreen() {
+  const hasNextLevel = currentLevelIndex < LEVELS.length - 1;
+  if (bannerTitleEl) {
+    bannerTitleEl.textContent = hasNextLevel
+      ? `LEVEL ${currentLevel.id} COMPLETE!`
+      : 'COURTYARD CLEARED!';
+  }
+  if (bannerSubtitleEl) {
+    const line = hasNextLevel
+      ? `Prepare for Level ${LEVELS[currentLevelIndex + 1].id}: ${LEVELS[currentLevelIndex + 1].name}`
+      : 'You conquered every level!';
+    bannerSubtitleEl.innerHTML = `${line}<br />Score: <strong id="final-score">${score}</strong> &middot; Best: <strong id="final-best">${bestScore}</strong>`;
+  }
+  if (restartBtn) {
+    restartBtn.textContent = hasNextLevel ? 'Next Level' : 'Play Again';
+  }
+  if (victoryBannerEl) victoryBannerEl.classList.add('show');
+}
+
 function awardHazardDefeat() {
   pitKOs++;
   combo = comboTimer > 0 ? combo + 1 : 1;
@@ -94,30 +137,18 @@ function awardHazardDefeat() {
   showDefeatToast(points, combo);
 }
 
-function resetGame() {
-  pitKOs = 0;
-  score = 0;
-  combo = 0;
-  comboTimer = 0;
-  knight.position.set(currentLevel.knightSpawn.x, 0, currentLevel.knightSpawn.z);
-  knight.velocity.set(0, 0, 0);
-  for (const dummy of dummies) {
-    dummy.falling = false;
-    dummy.position.copy(dummy.spawn);
-    dummy.velocity.set(0, 0, 0);
-    dummy.group.scale.set(1, 1, 1);
-  }
-  spawnEnemies();
-  if (victoryBannerEl) victoryBannerEl.classList.remove('show');
-  updateHud();
-}
-
 if (restartBtn) {
-  restartBtn.addEventListener('click', resetGame);
+  restartBtn.addEventListener('click', () => {
+    const hasNextLevel = currentLevelIndex < LEVELS.length - 1;
+    if (hasNextLevel) {
+      loadLevel(currentLevelIndex + 1, false);
+    } else {
+      loadLevel(0, true);
+    }
+  });
 }
 
-spawnEnemies();
-updateHud();
+loadLevel(0, true);
 
 const toTarget = new THREE.Vector3();
 
@@ -206,8 +237,8 @@ function animate() {
         sceneManager.scene.remove(enemy.group);
         enemies.splice(i, 1);
         awardHazardDefeat();
-        if (enemies.length === 0 && victoryBannerEl) {
-          victoryBannerEl.classList.add('show');
+        if (enemies.length === 0) {
+          showLevelCompleteScreen();
         }
       }
       continue;
