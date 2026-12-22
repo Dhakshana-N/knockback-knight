@@ -9,6 +9,7 @@ export class Courtyard {
     this.group = new THREE.Group();
     this.halfSize = 22;
     this.obstacles = [];
+    this.pits = [];
     this.flames = [];
 
     this.#buildFloor();
@@ -17,6 +18,7 @@ export class Courtyard {
     this.#buildGatehouse();
     this.#buildCenterpiece();
     this.#buildBraziers();
+    this.#buildPits();
 
     this.scene.add(this.group);
   }
@@ -209,6 +211,74 @@ export class Courtyard {
 
       this.obstacles.push({ x, z, radius: 0.75 });
     }
+  }
+
+  #buildPits() {
+    const abyssMat = new THREE.MeshBasicMaterial({ color: 0x090b10 });
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: 0x3e4249,
+      roughness: 0.92,
+    });
+    const warningMat = new THREE.MeshBasicMaterial({
+      color: 0xb8382a,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+    });
+
+    const pitSpecs = [
+      { x: -11, z: -5, radius: 2.6 },
+      { x: 11, z: -5, radius: 2.6 },
+      { x: -11, z: 11, radius: 2.6 },
+      { x: 11, z: 11, radius: 2.6 },
+    ];
+
+    for (const spec of pitSpecs) {
+      this.pits.push(spec);
+
+      // Dark abyssal hole
+      const hole = new THREE.Mesh(
+        new THREE.CircleGeometry(spec.radius, 24),
+        abyssMat
+      );
+      hole.rotation.x = -Math.PI / 2;
+      hole.position.set(spec.x, 0.02, spec.z);
+      this.group.add(hole);
+
+      // Stone rim around the pit edge
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(spec.radius + 0.12, 0.24, 8, 28),
+        rimMat
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(spec.x, 0.06, spec.z);
+      rim.receiveShadow = true;
+      this.group.add(rim);
+
+      // Subtle inner warning ring
+      const warning = new THREE.Mesh(
+        new THREE.RingGeometry(spec.radius - 0.35, spec.radius - 0.15, 24),
+        warningMat
+      );
+      warning.rotation.x = -Math.PI / 2;
+      warning.position.set(spec.x, 0.03, spec.z);
+      this.group.add(warning);
+    }
+  }
+
+  /**
+   * Returns the pit containing the given position, or null if safe ground.
+   */
+  getPitAt(position, margin = 0.25) {
+    for (const pit of this.pits) {
+      const dx = position.x - pit.x;
+      const dz = position.z - pit.z;
+      const r = Math.max(0.1, pit.radius - margin);
+      if (dx * dx + dz * dz <= r * r) {
+        return pit;
+      }
+    }
+    return null;
   }
 
   update(elapsedTime) {
