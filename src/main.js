@@ -4,6 +4,7 @@ import { Courtyard } from './game/Courtyard.js';
 import { Knight } from './game/Knight.js';
 import { KnightCamera } from './game/KnightCamera.js';
 import { TargetDummy } from './game/TargetDummy.js';
+import { computePush } from './game/Knockback.js';
 
 const canvas = document.getElementById('game-canvas');
 const sceneManager = new SceneManager(canvas);
@@ -11,17 +12,16 @@ const courtyard = new Courtyard(sceneManager.scene);
 const knight = new Knight(sceneManager.scene, courtyard);
 const knightCamera = new KnightCamera(canvas, knight);
 
-// Place a few training dummies in the courtyard to test knockback
+// Place training dummies with varied masses to showcase push direction & distance
 const dummies = [
-  new TargetDummy(sceneManager.scene, courtyard, -3.5, 6),
-  new TargetDummy(sceneManager.scene, courtyard, 0, 5.5),
-  new TargetDummy(sceneManager.scene, courtyard, 3.5, 6),
+  new TargetDummy(sceneManager.scene, courtyard, -3.5, 6, { mass: 0.8 }), // lighter, pushed farther
+  new TargetDummy(sceneManager.scene, courtyard, 0, 5.5, { mass: 1.0 }),  // standard
+  new TargetDummy(sceneManager.scene, courtyard, 3.5, 6, { mass: 1.5 }),  // heavier, shorter push
 ];
 
 const toTarget = new THREE.Vector3();
-const impulse = new THREE.Vector3();
 
-knight.onAttack = (origin, direction, range, halfAngle, force, upForce) => {
+knight.onAttack = (origin, direction, range, halfAngle, _force, upForce) => {
   const cosLimit = Math.cos(halfAngle);
   for (const dummy of dummies) {
     toTarget.subVectors(dummy.position, origin);
@@ -31,9 +31,19 @@ knight.onAttack = (origin, direction, range, halfAngle, force, upForce) => {
 
     toTarget.normalize();
     if (toTarget.dot(direction) >= cosLimit) {
-      impulse.copy(toTarget).multiplyScalar(force);
-      impulse.y = upForce;
-      dummy.applyKnockback(impulse);
+      const push = computePush({
+        origin,
+        facingDirection: direction,
+        targetPosition: dummy.position,
+        range: range + dummy.radius,
+        minDistance: 2.2,
+        maxDistance: 6.5,
+        facingWeight: 0.35,
+        drag: dummy.drag,
+        mass: dummy.mass,
+        upForce,
+      });
+      dummy.applyKnockback(push.impulse);
     }
   }
 };

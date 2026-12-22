@@ -4,10 +4,12 @@ import * as THREE from 'three';
  * Simple courtyard training dummy that reacts to knockback impulses.
  */
 export class TargetDummy {
-  constructor(scene, courtyard, x, z) {
+  constructor(scene, courtyard, x, z, options = {}) {
     this.scene = scene;
     this.courtyard = courtyard;
-    this.radius = 0.55;
+    this.radius = options.radius ?? 0.55;
+    this.mass = options.mass ?? 1.0;
+    this.drag = options.drag ?? 5.2;
 
     this.group = new THREE.Group();
     this.group.position.set(x, 0, z);
@@ -68,9 +70,9 @@ export class TargetDummy {
 
   update(dt) {
     // Ground friction
-    const drag = Math.exp(-5.2 * dt);
-    this.velocity.x *= drag;
-    this.velocity.z *= drag;
+    const damping = Math.exp(-this.drag * dt);
+    this.velocity.x *= damping;
+    this.velocity.z *= damping;
 
     this.velocity.y -= this.gravity * dt;
     this.group.position.addScaledVector(this.velocity, dt);
