@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * Builds the castle courtyard environment and exposes simple collision bounds.
  */
 export class Courtyard {
-  constructor(scene, pitSpecs = null) {
+  constructor(scene, pitSpecs = null, theme = 'courtyard') {
     this.scene = scene;
     this.group = new THREE.Group();
     this.halfSize = 22;
@@ -12,6 +12,7 @@ export class Courtyard {
     this.pits = [];
     this.pitGroup = new THREE.Group();
     this.flames = [];
+    this.theme = theme;
 
     this.#buildFloor();
     this.#buildPerimeterWalls();
@@ -25,15 +26,40 @@ export class Courtyard {
     this.scene.add(this.group);
   }
 
+  setTheme(theme = 'courtyard') {
+    this.theme = theme;
+    const isLava = theme === 'lava';
+    if (this.floorMat) {
+      this.floorMat.color.setHex(isLava ? 0x2c2220 : 0x6f7378);
+    }
+    if (this.wallMat) {
+      this.wallMat.color.setHex(isLava ? 0x3b2a27 : 0x7c8087);
+    }
+    if (this.trimMat) {
+      this.trimMat.color.setHex(isLava ? 0x261a18 : 0x5e6268);
+    }
+    if (this.towerMat) {
+      this.towerMat.color.setHex(isLava ? 0x332421 : 0x6c7078);
+    }
+    if (this.roofMat) {
+      this.roofMat.color.setHex(isLava ? 0x591e14 : 0x3f4a5c);
+    }
+    if (this.waterMat) {
+      this.waterMat.color.setHex(isLava ? 0xff4d14 : 0x3b82a6);
+      this.waterMat.emissive.setHex(isLava ? 0xaa2405 : 0x000000);
+    }
+    this.#buildPits(this.pits.length ? [...this.pits] : null);
+  }
+
   #buildFloor() {
     const size = this.halfSize * 2 + 4;
     const floorGeo = new THREE.PlaneGeometry(size, size);
-    const floorMat = new THREE.MeshStandardMaterial({
+    this.floorMat = new THREE.MeshStandardMaterial({
       color: 0x6f7378,
       roughness: 0.92,
       metalness: 0.05,
     });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
+    const floor = new THREE.Mesh(floorGeo, this.floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.group.add(floor);
@@ -45,11 +71,11 @@ export class Courtyard {
   }
 
   #buildPerimeterWalls() {
-    const wallMat = new THREE.MeshStandardMaterial({
+    this.wallMat = new THREE.MeshStandardMaterial({
       color: 0x7c8087,
       roughness: 0.88,
     });
-    const trimMat = new THREE.MeshStandardMaterial({
+    this.trimMat = new THREE.MeshStandardMaterial({
       color: 0x5e6268,
       roughness: 0.9,
     });
@@ -60,7 +86,7 @@ export class Courtyard {
     const offset = this.halfSize + wallThickness / 2;
 
     const addWallSegment = (x, z, width, depth) => {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(width, wallHeight, depth), wallMat);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(width, wallHeight, depth), this.wallMat);
       wall.position.set(x, wallHeight / 2, z);
       wall.castShadow = true;
       wall.receiveShadow = true;
@@ -74,7 +100,7 @@ export class Courtyard {
         const t = -length / 2 + 1.3 + i * 2.6;
         const merlon = new THREE.Mesh(
           new THREE.BoxGeometry(isHorizontal ? 1.4 : wallThickness * 0.85, 1.1, isHorizontal ? wallThickness * 0.85 : 1.4),
-          trimMat
+          this.trimMat
         );
         merlon.position.set(
           isHorizontal ? x + t : x,
@@ -99,8 +125,8 @@ export class Courtyard {
   }
 
   #buildCornerTowers() {
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x6c7078, roughness: 0.86 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x3f4a5c, roughness: 0.7 });
+    this.towerMat = new THREE.MeshStandardMaterial({ color: 0x6c7078, roughness: 0.86 });
+    this.roofMat = new THREE.MeshStandardMaterial({ color: 0x3f4a5c, roughness: 0.7 });
     const offset = this.halfSize + 1.1;
 
     const corners = [
@@ -111,13 +137,13 @@ export class Courtyard {
     ];
 
     for (const [x, z] of corners) {
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, 10, 12), towerMat);
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, 10, 12), this.towerMat);
       tower.position.set(x, 5, z);
       tower.castShadow = true;
       tower.receiveShadow = true;
       this.group.add(tower);
 
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 3.6, 12), roofMat);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 3.6, 12), this.roofMat);
       roof.position.set(x, 11.8, z);
       roof.castShadow = true;
       this.group.add(roof);
@@ -155,7 +181,7 @@ export class Courtyard {
 
   #buildCenterpiece() {
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x858990, roughness: 0.8 });
-    const waterMat = new THREE.MeshStandardMaterial({
+    this.waterMat = new THREE.MeshStandardMaterial({
       color: 0x3b82a6,
       roughness: 0.15,
       metalness: 0.25,
@@ -167,7 +193,7 @@ export class Courtyard {
     basin.receiveShadow = true;
     this.group.add(basin);
 
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.78, 16), waterMat);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.78, 16), this.waterMat);
     water.position.set(0, 0.52, 0);
     water.receiveShadow = true;
     this.group.add(water);
@@ -224,15 +250,23 @@ export class Courtyard {
   }
 
   #buildPits(customSpecs) {
-    const abyssMat = new THREE.MeshBasicMaterial({ color: 0x090b10 });
+    while (this.pitGroup.children.length > 0) {
+      this.pitGroup.remove(this.pitGroup.children[0]);
+    }
+    this.pits = [];
+
+    const isLava = this.theme === 'lava';
+    const abyssMat = new THREE.MeshBasicMaterial({
+      color: isLava ? 0xff4d14 : 0x090b10,
+    });
     const rimMat = new THREE.MeshStandardMaterial({
-      color: 0x3e4249,
+      color: isLava ? 0x261714 : 0x3e4249,
       roughness: 0.92,
     });
     const warningMat = new THREE.MeshBasicMaterial({
-      color: 0xb8382a,
+      color: isLava ? 0xffb347 : 0xb8382a,
       transparent: true,
-      opacity: 0.45,
+      opacity: isLava ? 0.75 : 0.45,
       side: THREE.DoubleSide,
     });
 

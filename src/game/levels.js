@@ -49,4 +49,27 @@ export const LEVELS = [
       { x: 0, z: -4.5, moveSpeed: 4.1, mass: 0.85, color: 0x6b2f2f },
     ],
   },
+  {
+    id: 3,
+    name: 'Lava Fortress',
+    theme: 'lava',
+    knightSpawn: { x: 0, z: 14 },
+    pits: [
+      { x: -10, z: -8, radius: 2.7 },
+      { x: 10, z: -8, radius: 2.7 },
+      { x: -10, z: 8, radius: 2.6 },
+      { x: 10, z: 8, radius: 2.6 },
+      { x: 0, z: -14, radius: 3.1 },
+    ],
+    dummies: [],
+    enemies: [
+      { x: -5, z: -3, moveSpeed: 4.1, mass: 0.95, color: 0x6b241c },
+      { x: 5, z: -3, moveSpeed: 4.1, mass: 0.95, color: 0x6b241c },
+      { x: -2.5, z: -9, moveSpeed: 3.5, mass: 1.4, color: 0x2b2429 },
+      { x: 2.5, z: -9, moveSpeed: 3.5, mass: 1.4, color: 0x2b2429 },
+      { x: -14, z: 0, moveSpeed: 4.3, mass: 0.85, color: 0x8f341b },
+      { x: 14, z: 0, moveSpeed: 4.3, mass: 0.85, color: 0x8f341b },
+      { x: 0, z: 4, moveSpeed: 3.9, mass: 1.05, color: 0x542222 },
+    ],
+  },
 ];

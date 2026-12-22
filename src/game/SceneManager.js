@@ -28,23 +28,45 @@ export class SceneManager {
   }
 
   #setupLighting() {
-    const hemiLight = new THREE.HemisphereLight(0xdceeff, 0x4b463d, 0.75);
-    hemiLight.position.set(0, 40, 0);
-    this.scene.add(hemiLight);
+    this.hemiLight = new THREE.HemisphereLight(0xdceeff, 0x4b463d, 0.75);
+    this.hemiLight.position.set(0, 40, 0);
+    this.scene.add(this.hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff1d6, 2.0);
-    sunLight.position.set(22, 34, 18);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(2048, 2048);
-    sunLight.shadow.camera.near = 5;
-    sunLight.shadow.camera.far = 100;
+    this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.0);
+    this.sunLight.position.set(22, 34, 18);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.camera.near = 5;
+    this.sunLight.shadow.camera.far = 100;
     const shadowExtent = 34;
-    sunLight.shadow.camera.left = -shadowExtent;
-    sunLight.shadow.camera.right = shadowExtent;
-    sunLight.shadow.camera.top = shadowExtent;
-    sunLight.shadow.camera.bottom = -shadowExtent;
-    sunLight.shadow.bias = -0.0005;
-    this.scene.add(sunLight);
+    this.sunLight.shadow.camera.left = -shadowExtent;
+    this.sunLight.shadow.camera.right = shadowExtent;
+    this.sunLight.shadow.camera.top = shadowExtent;
+    this.sunLight.shadow.camera.bottom = -shadowExtent;
+    this.sunLight.shadow.bias = -0.0005;
+    this.scene.add(this.sunLight);
+  }
+
+  setTheme(theme = 'courtyard') {
+    if (theme === 'lava') {
+      this.scene.background.setHex(0x24100d);
+      this.scene.fog.color.setHex(0x24100d);
+      this.scene.fog.density = 0.016;
+      this.hemiLight.color.setHex(0xff8c5a);
+      this.hemiLight.groundColor.setHex(0x3a1208);
+      this.hemiLight.intensity = 0.9;
+      this.sunLight.color.setHex(0xffa066);
+      this.sunLight.intensity = 1.6;
+    } else {
+      this.scene.background.setHex(0x87a8c8);
+      this.scene.fog.color.setHex(0x87a8c8);
+      this.scene.fog.density = 0.011;
+      this.hemiLight.color.setHex(0xdceeff);
+      this.hemiLight.groundColor.setHex(0x4b463d);
+      this.hemiLight.intensity = 0.75;
+      this.sunLight.color.setHex(0xfff1d6);
+      this.sunLight.intensity = 2.0;
+    }
   }
 
   handleResize = () => {

@@ -70,6 +70,9 @@ function spawnLevelEntities() {
 function loadLevel(index, resetScore = false) {
   currentLevelIndex = index;
   currentLevel = LEVELS[currentLevelIndex];
+  const theme = currentLevel.theme ?? 'courtyard';
+  sceneManager.setTheme(theme);
+  courtyard.setTheme(theme);
   courtyard.setPits(currentLevel.pits);
   knight.position.set(currentLevel.knightSpawn.x, 0, currentLevel.knightSpawn.z);
   knight.velocity.set(0, 0, 0);
