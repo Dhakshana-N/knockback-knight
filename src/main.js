@@ -31,6 +31,7 @@ const gameoverBannerEl = document.getElementById('gameover-banner');
 const gameoverSubtitleEl = document.getElementById('gameover-subtitle');
 const retryBtn = document.getElementById('retry-btn');
 const restartAllBtn = document.getElementById('restart-all-btn');
+const soundStateEl = document.getElementById('sound-state');
 
 const MAX_KNIGHT_HP = 3;
 
@@ -241,6 +242,15 @@ if (restartAllBtn) {
   });
 }
 
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.repeat) {
+    soundManager.enabled = !soundManager.enabled;
+    if (soundStateEl) {
+      soundStateEl.textContent = soundManager.enabled ? 'On' : 'Off';
+    }
+  }
+});
+
 loadLevel(0, true);
 
 const toTarget = new THREE.Vector3();
@@ -391,7 +401,9 @@ function animate() {
       }
       continue;
     }
-    enemy.update(dt, knight.position, enemies);
+    if (!isGameOver && !isVictory) {
+      enemy.update(dt, knight.position, enemies);
+    }
     if (enemy.chainCooldown > 0) {
       enemy.chainCooldown -= dt;
     }
@@ -446,11 +458,13 @@ function animate() {
     }
   }
 
-  for (const hazard of movingHazards) {
-    hazard.update(elapsed, dt);
-    hazard.applyHits(dummies, false);
-    hazard.applyHits(enemies, false);
-    hazard.applyHits([knight], true);
+  if (!isGameOver && !isVictory) {
+    for (const hazard of movingHazards) {
+      hazard.update(elapsed, dt);
+      hazard.applyHits(dummies, false);
+      hazard.applyHits(enemies, false);
+      hazard.applyHits([knight], true);
+    }
   }
 
   effectsManager.update(dt);
