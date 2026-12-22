@@ -11,6 +11,7 @@ import { LEVELS } from './game/levels.js';
 
 const canvas = document.getElementById('game-canvas');
 const levelLabelEl = document.getElementById('level-label');
+const waveCountEl = document.getElementById('wave-count');
 const scoreEl = document.getElementById('score-count');
 const bestScoreEl = document.getElementById('best-score');
 const bannerTitleEl = document.getElementById('banner-title');
@@ -41,12 +42,44 @@ const knightCamera = new KnightCamera(canvas, knight);
 let dummies = [];
 let enemies = [];
 let movingHazards = [];
+let currentWaveIndex = 0;
 let pitKOs = 0;
 let score = 0;
 let bestScore = Number(localStorage.getItem(BEST_SCORE_KEY)) || 0;
 let combo = 0;
 let comboTimer = 0;
 let toastTimer = 0;
+
+function getLevelWaves(level) {
+  if (Array.isArray(level.waves) && level.waves.length > 0) {
+    return level.waves;
+  }
+  return [level.enemies ?? []];
+}
+
+function spawnWave(waveIndex) {
+  const waves = getLevelWaves(currentLevel);
+  currentWaveIndex = waveIndex;
+  const waveSpecs = waves[waveIndex] ?? [];
+
+  for (const enemy of enemies) {
+    sceneManager.scene.remove(enemy.group);
+  }
+  enemies = waveSpecs.map((spec) => {
+    const enemy = new Enemy(sceneManager.scene, courtyard, spec.x, spec.z, spec);
+    enemy.falling = false;
+    return enemy;
+  });
+
+  if (waveIndex > 0 && defeatToastEl) {
+    defeatToastEl.textContent = `Wave ${waveIndex + 1} Incoming!`;
+    defeatToastEl.style.background = 'rgba(246, 196, 83, 0.92)';
+    defeatToastEl.style.color = '#141824';
+    defeatToastEl.classList.add('show');
+    toastTimer = 1.6;
+  }
+  updateHud();
+}
 
 function spawnLevelEntities() {
   for (const dummy of dummies) {
@@ -61,14 +94,7 @@ function spawnLevelEntities() {
     return dummy;
   });
 
-  for (const enemy of enemies) {
-    sceneManager.scene.remove(enemy.group);
-  }
-  enemies = currentLevel.enemies.map((spec) => {
-    const enemy = new Enemy(sceneManager.scene, courtyard, spec.x, spec.z, spec);
-    enemy.falling = false;
-    return enemy;
-  });
+  spawnWave(0);
 
   for (const hazard of movingHazards) {
     hazard.dispose();
@@ -99,7 +125,9 @@ function loadLevel(index, resetScore = false) {
 }
 
 function updateHud() {
+  const totalWaves = getLevelWaves(currentLevel).length;
   if (levelLabelEl) levelLabelEl.textContent = `Level ${currentLevel.id}: ${currentLevel.name}`;
+  if (waveCountEl) waveCountEl.textContent = `${currentWaveIndex + 1}/${totalWaves}`;
   if (scoreEl) scoreEl.textContent = String(score);
   if (bestScoreEl) bestScoreEl.textContent = String(bestScore);
   if (finalScoreEl) finalScoreEl.textContent = String(score);
@@ -115,6 +143,7 @@ function showDefeatToast(points, currentCombo, hazardType = 'pit') {
     currentCombo > 1
       ? `${label} +${points} (${currentCombo}x Combo)`
       : `${label} +${points}`;
+  defeatToastEl.style.color = '#fff';
   defeatToastEl.style.background =
     hazardType === 'lava' ? 'rgba(235, 82, 24, 0.92)' : 'rgba(184, 56, 42, 0.9)';
   defeatToastEl.classList.add('show');
@@ -265,7 +294,12 @@ function animate() {
         enemies.splice(i, 1);
         awardHazardDefeat(enemy.hazardType ?? 'pit');
         if (enemies.length === 0) {
-          showLevelCompleteScreen();
+          const waves = getLevelWaves(currentLevel);
+          if (currentWaveIndex < waves.length - 1) {
+            spawnWave(currentWaveIndex + 1);
+          } else {
+            showLevelCompleteScreen();
+          }
         }
       }
       continue;
