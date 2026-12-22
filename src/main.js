@@ -6,6 +6,7 @@ import { KnightCamera } from './game/KnightCamera.js';
 import { TargetDummy } from './game/TargetDummy.js';
 import { Enemy } from './game/Enemy.js';
 import { computePush } from './game/Knockback.js';
+import { LEVELS } from './game/levels.js';
 
 const canvas = document.getElementById('game-canvas');
 const scoreEl = document.getElementById('score-count');
@@ -22,28 +23,24 @@ const BEST_SCORE_KEY = 'knockback-knight-best-score';
 const BASE_PIT_KO_POINTS = 100;
 const COMBO_WINDOW = 4.0;
 
+const currentLevel = LEVELS[0];
+
 const sceneManager = new SceneManager(canvas);
-const courtyard = new Courtyard(sceneManager.scene);
+const courtyard = new Courtyard(sceneManager.scene, currentLevel.pits);
 const knight = new Knight(sceneManager.scene, courtyard);
+knight.position.set(currentLevel.knightSpawn.x, 0, currentLevel.knightSpawn.z);
 const knightCamera = new KnightCamera(canvas, knight);
 
 // Training dummies with varied masses (remember spawn positions to reset after pit falls)
-const dummies = [
-  new TargetDummy(sceneManager.scene, courtyard, -3.5, 6, { mass: 0.8 }),
-  new TargetDummy(sceneManager.scene, courtyard, 0, 5.5, { mass: 1.0 }),
-  new TargetDummy(sceneManager.scene, courtyard, 3.5, 6, { mass: 1.5 }),
-];
+const dummies = currentLevel.dummies.map(
+  (spec) => new TargetDummy(sceneManager.scene, courtyard, spec.x, spec.z, { mass: spec.mass })
+);
 for (const dummy of dummies) {
   dummy.spawn = dummy.position.clone();
   dummy.falling = false;
 }
 
-const enemySpawns = [
-  { x: -12, z: -10, moveSpeed: 3.8, mass: 0.9, color: 0x4f3548 },
-  { x: 12, z: -10, moveSpeed: 3.5, mass: 1.0, color: 0x4a3b52 },
-  { x: -14, z: 4, moveSpeed: 3.2, mass: 1.2, color: 0x3b483d },
-  { x: 14, z: 4, moveSpeed: 4.0, mass: 0.85, color: 0x5c3832 },
-];
+const enemySpawns = currentLevel.enemies;
 
 let enemies = [];
 let pitKOs = 0;
@@ -102,7 +99,7 @@ function resetGame() {
   score = 0;
   combo = 0;
   comboTimer = 0;
-  knight.position.set(0, 0, 10);
+  knight.position.set(currentLevel.knightSpawn.x, 0, currentLevel.knightSpawn.z);
   knight.velocity.set(0, 0, 0);
   for (const dummy of dummies) {
     dummy.falling = false;
@@ -175,7 +172,7 @@ function animate() {
 
   // Knight pit hazard: respawn safely at courtyard start if stepping into a pit
   if (knight.isGrounded && courtyard.getPitAt(knight.position, 0.35)) {
-    knight.position.set(0, 0, 10);
+    knight.position.set(currentLevel.knightSpawn.x, 0, currentLevel.knightSpawn.z);
     knight.velocity.set(0, 0, 0);
   }
 

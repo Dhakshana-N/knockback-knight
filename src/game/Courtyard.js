@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * Builds the castle courtyard environment and exposes simple collision bounds.
  */
 export class Courtyard {
-  constructor(scene) {
+  constructor(scene, pitSpecs = null) {
     this.scene = scene;
     this.group = new THREE.Group();
     this.halfSize = 22;
@@ -18,7 +18,7 @@ export class Courtyard {
     this.#buildGatehouse();
     this.#buildCenterpiece();
     this.#buildBraziers();
-    this.#buildPits();
+    this.#buildPits(pitSpecs);
 
     this.scene.add(this.group);
   }
@@ -213,7 +213,7 @@ export class Courtyard {
     }
   }
 
-  #buildPits() {
+  #buildPits(customSpecs) {
     const abyssMat = new THREE.MeshBasicMaterial({ color: 0x090b10 });
     const rimMat = new THREE.MeshStandardMaterial({
       color: 0x3e4249,
@@ -226,11 +226,10 @@ export class Courtyard {
       side: THREE.DoubleSide,
     });
 
-    const pitSpecs = [
-      { x: -11, z: -5, radius: 2.6 },
-      { x: 11, z: -5, radius: 2.6 },
-      { x: -11, z: 11, radius: 2.6 },
-      { x: 11, z: 11, radius: 2.6 },
+    const pitSpecs = customSpecs ?? [
+      { x: -12, z: 0, radius: 3.0 },
+      { x: 12, z: 0, radius: 3.0 },
+      { x: 0, z: -13, radius: 3.2 },
     ];
 
     for (const spec of pitSpecs) {
