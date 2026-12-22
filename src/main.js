@@ -271,10 +271,54 @@ function animate() {
       continue;
     }
     enemy.update(dt, knight.position, enemies);
+    if (enemy.chainCooldown > 0) {
+      enemy.chainCooldown -= dt;
+    }
     const hazard = enemy.position.y <= 0.05 ? courtyard.getHazardTypeAt(enemy.position, 0.15) : null;
     if (hazard) {
       enemy.falling = true;
       enemy.hazardType = hazard;
+    }
+  }
+
+  // Chain knockback: stunned fast-moving enemies bowl into other enemies
+  for (let i = 0; i < enemies.length; i++) {
+    const a = enemies[i];
+    if (a.falling || a.stunTimer <= 0) continue;
+    const speedA = Math.hypot(a.velocity.x, a.velocity.z);
+    if (speedA < 6.0) continue;
+
+    for (let j = 0; j < enemies.length; j++) {
+      if (i === j) continue;
+      const b = enemies[j];
+      if (b.falling || b.chainCooldown > 0) continue;
+
+      const dx = b.position.x - a.position.x;
+      const dz = b.position.z - a.position.z;
+      const minDist = a.radius + b.radius + 0.12;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < minDist * minDist && distSq > 1e-6) {
+        const dist = Math.sqrt(distSq);
+        const nx = dx / dist;
+        const nz = dz / dist;
+
+        // Separate slightly so they don't stick together
+        const overlap = (minDist - dist) * 0.5;
+        a.position.x -= nx * overlap;
+        a.position.z -= nz * overlap;
+        b.position.x += nx * overlap;
+        b.position.z += nz * overlap;
+
+        // Transfer knockback momentum to the struck enemy
+        const transferSpeed = Math.max(8.5, speedA * 0.85) * (a.mass / Math.max(0.5, b.mass));
+        const chainImpulse = new THREE.Vector3(nx * transferSpeed, 3.6, nz * transferSpeed);
+        b.applyKnockback(chainImpulse);
+        b.chainCooldown = 0.25;
+
+        // Dampen striker slightly on impact
+        a.velocity.x *= 0.55;
+        a.velocity.z *= 0.55;
+      }
     }
   }
 
