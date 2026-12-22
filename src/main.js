@@ -6,6 +6,7 @@ import { KnightCamera } from './game/KnightCamera.js';
 import { TargetDummy } from './game/TargetDummy.js';
 import { Enemy } from './game/Enemy.js';
 import { computePush } from './game/Knockback.js';
+import { MovingHazard } from './game/MovingHazard.js';
 import { LEVELS } from './game/levels.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -39,6 +40,7 @@ const knightCamera = new KnightCamera(canvas, knight);
 
 let dummies = [];
 let enemies = [];
+let movingHazards = [];
 let pitKOs = 0;
 let score = 0;
 let bestScore = Number(localStorage.getItem(BEST_SCORE_KEY)) || 0;
@@ -67,6 +69,13 @@ function spawnLevelEntities() {
     enemy.falling = false;
     return enemy;
   });
+
+  for (const hazard of movingHazards) {
+    hazard.dispose();
+  }
+  movingHazards = (currentLevel.movingHazards ?? []).map(
+    (spec) => new MovingHazard(sceneManager.scene, { ...spec, theme: currentLevel.theme ?? 'courtyard' })
+  );
 }
 
 function loadLevel(index, resetScore = false) {
@@ -267,6 +276,13 @@ function animate() {
       enemy.falling = true;
       enemy.hazardType = hazard;
     }
+  }
+
+  for (const hazard of movingHazards) {
+    hazard.update(elapsed, dt);
+    hazard.applyHits(dummies, false);
+    hazard.applyHits(enemies, false);
+    hazard.applyHits([knight], true);
   }
 
   courtyard.update(elapsed);

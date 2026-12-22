@@ -36,6 +36,9 @@ export const LEVELS = [
       { x: -9, z: 5, radius: 2.6 },
       { x: 9, z: 5, radius: 2.6 },
     ],
+    movingHazards: [
+      { start: { x: -7, z: -1 }, end: { x: 7, z: -1 }, period: 4.5, phase: 0 },
+    ],
     dummies: [
       { x: -3.5, z: 10.5, mass: 1.0 },
       { x: 3.5, z: 10.5, mass: 1.4 },
@@ -60,6 +63,10 @@ export const LEVELS = [
       { x: -10, z: 8, radius: 2.6 },
       { x: 10, z: 8, radius: 2.6 },
       { x: 0, z: -14, radius: 3.1 },
+    ],
+    movingHazards: [
+      { start: { x: -8, z: -3 }, end: { x: 8, z: -3 }, period: 4.0, phase: 0 },
+      { start: { x: -8, z: 4.5 }, end: { x: 8, z: 4.5 }, period: 4.0, phase: 0.5 },
     ],
     dummies: [],
     enemies: [
