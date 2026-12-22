@@ -8,11 +8,19 @@ import { Enemy } from './game/Enemy.js';
 import { computePush } from './game/Knockback.js';
 
 const canvas = document.getElementById('game-canvas');
+const scoreEl = document.getElementById('score-count');
+const bestScoreEl = document.getElementById('best-score');
+const finalScoreEl = document.getElementById('final-score');
+const finalBestEl = document.getElementById('final-best');
 const pitKoEl = document.getElementById('pit-ko-count');
 const enemyCountEl = document.getElementById('enemy-count');
 const defeatToastEl = document.getElementById('defeat-toast');
 const victoryBannerEl = document.getElementById('victory-banner');
 const restartBtn = document.getElementById('restart-btn');
+
+const BEST_SCORE_KEY = 'knockback-knight-best-score';
+const BASE_PIT_KO_POINTS = 100;
+const COMBO_WINDOW = 4.0;
 
 const sceneManager = new SceneManager(canvas);
 const courtyard = new Courtyard(sceneManager.scene);
@@ -39,6 +47,10 @@ const enemySpawns = [
 
 let enemies = [];
 let pitKOs = 0;
+let score = 0;
+let bestScore = Number(localStorage.getItem(BEST_SCORE_KEY)) || 0;
+let combo = 0;
+let comboTimer = 0;
 let toastTimer = 0;
 
 function spawnEnemies() {
@@ -53,18 +65,43 @@ function spawnEnemies() {
 }
 
 function updateHud() {
+  if (scoreEl) scoreEl.textContent = String(score);
+  if (bestScoreEl) bestScoreEl.textContent = String(bestScore);
+  if (finalScoreEl) finalScoreEl.textContent = String(score);
+  if (finalBestEl) finalBestEl.textContent = String(bestScore);
   if (pitKoEl) pitKoEl.textContent = String(pitKOs);
   if (enemyCountEl) enemyCountEl.textContent = String(enemies.length);
 }
 
-function showDefeatToast() {
+function showDefeatToast(points, currentCombo) {
   if (!defeatToastEl) return;
+  defeatToastEl.textContent =
+    currentCombo > 1
+      ? `Pit KO! +${points} (${currentCombo}x Combo)`
+      : `Pit KO! +${points}`;
   defeatToastEl.classList.add('show');
-  toastTimer = 1.2;
+  toastTimer = 1.4;
+}
+
+function awardHazardDefeat() {
+  pitKOs++;
+  combo = comboTimer > 0 ? combo + 1 : 1;
+  comboTimer = COMBO_WINDOW;
+  const points = BASE_PIT_KO_POINTS * combo;
+  score += points;
+  if (score > bestScore) {
+    bestScore = score;
+    localStorage.setItem(BEST_SCORE_KEY, String(bestScore));
+  }
+  updateHud();
+  showDefeatToast(points, combo);
 }
 
 function resetGame() {
   pitKOs = 0;
+  score = 0;
+  combo = 0;
+  comboTimer = 0;
   knight.position.set(0, 0, 10);
   knight.velocity.set(0, 0, 0);
   for (const dummy of dummies) {
@@ -129,6 +166,10 @@ function animate() {
       defeatToastEl.classList.remove('show');
     }
   }
+  if (comboTimer > 0) {
+    comboTimer = Math.max(0, comboTimer - dt);
+    if (comboTimer === 0) combo = 0;
+  }
 
   knight.update(dt, knightCamera.yaw);
 
@@ -167,9 +208,7 @@ function animate() {
       if (enemy.position.y < -5) {
         sceneManager.scene.remove(enemy.group);
         enemies.splice(i, 1);
-        pitKOs++;
-        updateHud();
-        showDefeatToast();
+        awardHazardDefeat();
         if (enemies.length === 0 && victoryBannerEl) {
           victoryBannerEl.classList.add('show');
         }
